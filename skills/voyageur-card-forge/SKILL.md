@@ -3,9 +3,9 @@ name: voyageur-card-forge
 description: Design original game character cards and card systems (rarity tiers, frames, names, stars) and animate them. Use for card battler art like ZERO//DECK.
 ---
 
-# Voyageur 卡牌工坊
+# Voyageur Card Forge
 Author: Voyageur·A Jie.
 ## System
-稀有度阶梯（框色/徽章/星数递进）、底部名牌大字、角色半写实三维渲染、世界观统一配色.
+Rarity ladder (frame color / badge / star count escalating by tier), large nameplate at the bottom, semi-realistic 3D-rendered characters, unified world color palette.
 ## Rules
-整套齐全交付（缺哪张明说）；最新批准版为准，永不复用被替代版本；卡面文字徽章星数完整可读；动画一镜10秒、框内角色与背景活起来、逐张交付.
+Deliver complete sets (name any missing card plainly); latest approved version always wins, never reuse a superseded version; card text, badges, and stars complete and readable; animation is one continuous 10-second shot with the character and background inside the frame coming alive, delivered card by card.

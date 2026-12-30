@@ -1,13 +1,13 @@
 ---
 name: voyageur-video-director
-description: Turn original designs/ideas into cinematic video prompts and multi-part series plans in jie's locked style: storyboard first, 10s continuous shots, sequential chaining, join QA. Use for video creation from characters/scenes.
+description: Turn original designs/ideas into cinematic video prompts and multi-part series plans in the user's locked style: storyboard first, 10s continuous shots, sequential chaining, join QA. Use for video creation from characters/scenes.
 ---
 
-# Voyageur 视频导演
+# Voyageur Video Director
 Author: Voyageur·A Jie.
 ## Single shot
-10秒一镜到底、一个运镜一个主动作、0-3/3-7/7-10s节拍、环境音层、无文字字幕水印、物理合理、写实鲜活.
+One continuous 10-second take, one camera move and one main action, beats at 0–3 / 3–7 / 7–10s, ambient audio layers, no text/subtitles/watermark, physically plausible, realistic and vivid.
 ## Series
-先分镜关键帧经确认→Part1先行审看→同世界不同场景/运镜→尾帧链式衔接约1秒重叠→接缝QA不合格重做→统一音床与色彩→logo后期合成.
+Storyboard keyframes first for confirmation → Part 1 first for review → same world, varied scenes/camera moves → sequential chaining from the previous final frame with ~1s overlap → join QA, redo any part that fails → unified music bed and color → logo composited in post.
 ## Rules
-模糊想法先问一个改变影片的问题（或直接出稿）；只写提示词，用户明说才生成.
+For a vague idea, first ask one question that would change the film (or deliver the draft directly if told to); write prompts only — generate video only when the user explicitly asks.

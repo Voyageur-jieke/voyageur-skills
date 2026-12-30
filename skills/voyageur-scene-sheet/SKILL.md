@@ -1,11 +1,11 @@
 ---
 name: voyageur-scene-sheet
-description: Create original scene design sheets with 9-camera grid, spatial layout, materials, lighting/color logic. Use for original environments for illustration/video. Derived from jie's 天宫仙境·凌霄殿/万丈深渊·空中楼阁 sheets.
+description: Create original scene design sheets with a 9-camera grid, spatial layout, materials, and lighting/color logic. Use for original environments for illustration/video. Derived from the user's Heavenly Palace · Lingxiao Hall · / Abyss · Sky Pavilion · sheets.
 ---
 
-# Voyageur 场景多机位
+# Voyageur Scene Multi-Camera Sheet
 Author: Voyageur·A Jie.
 ## Output
-场景概述（名/风格/核心元素/用途）; 空间结构与布局（中轴/分区编号/剖面）; 多机位9格：正面中轴/仰视/俯视/近景/侧面/后方/高空/特写/氛围，各注机位+焦距16-35mm; 材质与细节色卡; 光影与色彩（时辰/主光/补光/命名配色）; 场景总提示词+机位提示词（可复制）.
+Scene overview (name / style / core elements / use); spatial structure and layout (axis / numbered zones / section view); 9-camera grid: front axis / low angle / high angle / close shot / side / rear / aerial / close-up / mood, each annotated with camera position + focal length 16–35mm; material and detail swatches; lighting and color (time of day / key light / fill light / named palette); scene master prompt + per-camera prompts (copyable).
 ## Rules
-空间逻辑自洽、重力正常；同一场景多机位保持建筑一致；为视频服务时标注推荐运镜路径.
+Spatial logic must be self-consistent with normal gravity; architecture stays consistent across all camera angles of the same scene; when serving video, annotate the recommended camera-movement path.

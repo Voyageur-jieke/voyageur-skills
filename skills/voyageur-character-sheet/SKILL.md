@@ -1,21 +1,21 @@
 ---
 name: voyageur-character-sheet
-description: Create original character design sheets in jie's system: name+epithet, profile, signature element, hero pose, face recognition points, three-view, hair, 8 expressions, 6 poses, costume breakdown, core weapon, named palette, lighting, mood, copyable 总提示词+关键词. Use for any original character design. Derived from jie's sheets （墨璃/玄霜/寒光/冷无双/墨华） with structure borrowed from GPT-Image character-design-sheet template (MIT, credited).
+description: Create original character design sheets in the user's system: name+epithet, profile, signature element, hero pose, face recognition points, three-view, hair, 8 expressions, 6 poses, costume breakdown, core weapon, named palette, lighting, mood, copyable master prompt + keywords. Use for any original character design. Derived from the user's sheets with structure borrowed from the GPT-Image character-design-sheet template (MIT, credited).
 ---
 
-# Voyageur 角色设定表
-Author: Voyageur·A Jie. Original skill; structure inspired by freestylefly character-design-sheet template (MIT).
-## Output (all sections unless subset asked)
-大字姓名+拼音+四字 epithet; 姓名/年龄/性别/身高/身份/时代; 性格概述（内在矛盾）+关键词4-6; 一个标志元素（武器/印记/疤痕/泪痣）; 主立绘全身不裁切; 脸部设计强辨识点编号; 三视图正面/侧面真侧面/背面; 发型四角度; 表情8格; 动作6姿; 服装拆解（外袍/里裙/腰封/飘带/袖饰/鞋履）; 核心武器+一句 lore; 配色6命名色卡; 光影设计; 氛围参考; 总提示词段落+形象关键词条目（可复制）.
+# Voyageur Character Design Sheet
+Author: Voyageur·A Jie. Original skill; structure inspired by the freestylefly character-design-sheet template (MIT).
+## Output (all sections unless a subset is asked)
+Large name characters + pinyin + four-character epithet; name / age / gender / height / identity / era; personality overview (inner contradiction) + 4–6 keywords; one signature element (weapon / mark / scar / tear mole); full-body hero illustration, uncropped; face design with numbered strong-recognition points; three-view front / true side profile / back; hair in four angles; 8-expression grid; 6 poses; costume breakdown (outer robe / inner skirt / waist sash / ribbons / sleeve ornaments / footwear); core weapon + one-line lore; 6 named palette swatches; lighting design; mood references; master prompt paragraph + visual keyword list (copyable).
 ## Rules
-东方古风半写实三维渲染为默认，其他题材以用户指定为准；不抄他人角色；文字清晰正确；整套检查后交付；成品入万象视觉库.
+Eastern classical semi-realistic 3D rendering is the default; other genres only as the user specifies. Never copy another creator's character. Text must be clear and correct. Check the whole set before delivering. Finished work enters your visual library .
 
-## 半写实3D国漫CG电影特写（2026-12-31 jie确认）
-东方幻想/国风仙侠体系人物版：半写实3D国漫游戏CG，电影级头肩特写。动态发丝占画面大面积、根根透光；强逆光+金色光斑虚化背景；繁复头饰（银冠/金簪/流苏步摇）定身份；浅景深前景虚化、焦点锁眼；冷白肤+暖金光冷暖对比；标志性纹饰（面纹/特殊耳坠）作角色锚点。
+## Semi-realistic 3D guoman CG cinematic close-up 
+The character version of the Eastern fantasy / guofeng xianxia system: semi-realistic 3D guoman game CG, cinematic head-and-shoulders close-up. Dynamic hair strands fill a large area of the frame, each strand translucent in the light; strong backlight + golden bokeh-blurred background; ornate hairpieces define identity; shallow depth of field with blurred foreground, focus locked on the eyes; cool-white skin against warm golden light; signature markings (face patterns / distinctive earrings) as character anchors.
 
-## 国风玄幻神女电影特写（jie 2026-12-31 详解）
-半写实3D国漫CG/AI唯美厚涂：二次元精致比例（大眼小脸细鼻薄唇）+瓷肌/BJD娃娃写实柔光+极细发丝渲染；厚涂与3D渲染结合，梦幻柔焦粒子光斑，近国风手游宣传CG。
-气质：清冷破碎/空灵神性。金白暖光=神女缥缈；灰黑发金冠面部金纹冷紫瞳=暗黑神女宿命战损；银羽流苏碎刘海绿灰瞳花丛逆光=忧郁纯欲破碎。动态抓拍：乱发、手遮/近镜头，故事感瞬间感。
-光影镜头：强逆光/侧逆光金色轮廓光，斑驳光影丁达尔效应，焦外光斑浮尘火星粒子，浅景深聚焦眼神，暗青黑背景+暖金高光冷暖高对比。
-关键词：半写实3D国漫CG、AI唯美厚涂、国风玄幻神女、清冷破碎感、BJD瓷肌、金银发冠、动态乱发、电影感逆光、焦外光斑粒子、浅景深特写、梦幻宿命感。
-英文：semi-realistic 3D donghua CG, ethereal Chinese fantasy goddess, porcelain skin, ornate gold/silver hairpiece, windblown dark hair, cinematic backlighting, bokeh particles, shallow depth of field, melancholic broken beauty, high-detail AI illustration.
+## Guofeng xuanhuan goddess cinematic close-up 
+Semi-realistic 3D guoman CG / AI ethereal impasto: anime-refined proportions (large eyes, small face, fine nose, thin lips) + porcelain / BJD-doll realistic soft-glow skin + ultra-fine hair rendering; impasto painting combined with 3D rendering, dreamy soft focus and particle bokeh, close to guofeng mobile-game promotional CG.
+Temperament: cold, fragile broken beauty / ethereal divinity. Gold-and-white warm light = ethereal goddess; grey-black hair, gold crown, gold face patterns, cold violet pupils = dark goddess, fateful battle-worn fragility; silver-feather tassel hairpiece, wispy bangs, green-grey pupils, backlit among flowers = melancholic, pure-yet-sensual fragility. Candid dynamic capture: windblown messy hair, hand occluding / near the lens, a sense of story and a frozen instant.
+Lighting and camera: strong backlight / side-backlight with golden rim light on hair, dappled light and Tyndall effect (god rays), out-of-focus bokeh with floating dust / spark particles, shallow depth of field focused on the gaze, dark teal-black background + warm golden highlights in high warm-cool contrast.
+Keywords: semi-realistic 3D guoman CG, AI ethereal impasto, guofeng xuanhuan goddess, cold fragile broken beauty, BJD porcelain skin, gold/silver hair crown, dynamic messy hair, cinematic backlighting, bokeh particles, shallow-depth close-up, dreamy sense of fate.
+English: semi-realistic 3D donghua CG, ethereal Chinese fantasy goddess, porcelain skin, ornate gold/silver hairpiece, windblown dark hair, cinematic backlighting, bokeh particles, shallow depth of field, melancholic broken beauty, high-detail AI illustration.

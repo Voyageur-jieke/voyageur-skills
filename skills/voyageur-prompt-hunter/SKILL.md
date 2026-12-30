@@ -1,27 +1,32 @@
 ---
 name: voyageur-prompt-hunter
-description: Take reference prompts from jie's local libraries, extract their structure and technique, then rewrite and optimize them into jie's own Voyageur prompt library in jie's style and specs. Use when jie wants prompt inspiration, a prompt for a subject, or to convert reference prompts into their own.
+description: Take reference prompts from the user's local libraries, extract their structure and technique, then rewrite and optimize them into the user's own Voyageur prompt library in the user's style and specs. Use when the user wants prompt inspiration, a prompt for a subject, or to convert reference prompts into their own.
 ---
 
-# Voyageur 提示词猎手（优化入库版）
+# Voyageur Prompt Hunter (optimize-and-ingest edition)
 Author: Voyageur·A Jie.
 
-## 定位
-参考提示词只是原料。目标是把别人的提示词**拆解、优化、重写**成 jie 自己的 Voyageur 提示词，存入 jie 的提示词库，成为 jie 的资产。不是收藏别人的原文。
+## Positioning
+Reference prompts are only raw material. The goal is to **dissect, optimize, and rewrite** other people's prompts into the user's own Voyageur prompts, stored in the user's prompt library as the user's assets. Not collecting other people's original text.
 
-## 优化流水线
-1. **检索原料**：按题材查本地参考库（ai-image-prompts / gpt-image-style-library / awesome-image-video-prompts）和 Voyageur 画风库（五维拆解、双编号）。
-2. **拆骨架**：提取结构与技法——构图、光影、材质、镜头、氛围词、负面词——不保留原文措辞和他人角色/IP。
-3. **重写优化**：
-   - 用 jie 的题材与风格重写（东方幻想/国风仙侠、写实水墨、半写实3D国漫CG等，按 jie 指定）
-   - 补齐 jie 的规格：无文字水印（除非指定）、物理合理、完整不裁切、画风定位明确
-   - 强化有效词、删冗余词、修逻辑矛盾（如光效与核心混淆）
-   - 中英双版：中文说明版 + 英文生成版
-4. **标注归类**：题材 / 器型或主体 / 画风 / 主色 / 版式 / 适用场景，给 Voyageur 编号。
-5. **入库**：优化后的版本经 jie 确认存入万象视觉库提示词分类，作为 jie 的原创提示词；原料来源仅在内部记录中保留一行出处（许可证要求），不随提示词对外展示。
+## Optimization pipeline
+1. **Retrieve raw material**: search the local reference libraries by subject (ai-image-prompts / gpt-image-style-library / awesome-image-video-prompts) and the Voyageur Style Atlas (five-dimension breakdown, dual codes).
+2. **Dissect the skeleton**: extract structure and technique — composition, lighting, materials, camera, mood words, negative words — without keeping the original wording or anyone else's characters/IP.
+3. **Rewrite and optimize**:
+ - Rewrite in the user's subjects and styles (Eastern fantasy / guofeng xianxia, realistic ink-wash, semi-realistic 3D guoman CG, etc., as the user specifies)
+ - Fill in the user's specs: no text or watermark (unless specified), physically plausible, complete and uncropped, clearly positioned art style
+ - Strengthen effective words, delete redundant ones, fix logical contradictions (e.g. confusing light effects with a core)
+ - Bilingual versions: Chinese explanatory version + English generation version
+4. **Classify and label**: subject / weapon type or main subject / art style / main color / layout / use scenario, with a Voyageur code.
+5. **Ingest**: after the user confirms, the optimized version is stored in the prompt category of your visual library as the user's original prompt; the raw-material source is kept only as a one-line credit in internal records (license requirement) and is not shown externally with the prompt.
 
-## 规则
-- 优化版必须真正重写：换措辞、换题材细节、按 jie 风格重组，不逐字复制原文。
-- 他人角色、品牌、IP 不带入；只借技法和结构。
-- GPL-3.0 来源（awesome-image-video-prompts）只借结构技法重写，不整段复制分发。
-- 批量优化时一张一张/一条一条给 jie 确认，确认后才入库。
+## Rules
+- The optimized version must be genuinely rewritten: changed wording, changed subject details, reorganized in the user's style — never copy the original text verbatim.
+- Other people's characters, brands, and IP are not carried over; only technique and structure are borrowed.
+- GPL-3.0 sources (awesome-image-video-prompts): borrow structure/technique and rewrite only; never copy and redistribute whole passages.
+- When optimizing in batches, show the user one image / one prompt at a time for confirmation; ingest only after confirmation.
+- The optimized version must carry no less information than the original: write in sections [Subject] [Opponent/secondary subject] [Environment] [Lighting] [Specs], detailed down to pose, fabric state, expression, and particles; always include negative prompts (Chinese and English), with targeted error prevention (extra weapons, guard deformation, fingers, modern elements, etc.).
+- Stylized 3D clay recipe: stylized 3D clay render + smooth sculpted + matte; fingerprint/photograph turns it into a real object, ultra detailed turns it into a refined figurine — avoid both (verified across three versions, 2026-12-31).
+- Keep all categories (the user, 2026-12-31): not only guofeng — real-person selfies / product / social media are all needed; remove only the sensitive category (minors, nudity/pornography, celebrity face-swaps). Prompts are reference structure only; the concrete style is redesigned per the user's direction at the time.
+- Sensitivity standard (clarified by the user, 2026-12-31): sensitive = political content (political figures / elections / propaganda, etc.) — remove those; keep all other categories as reference, restyling per direction.
+- Election-poster templates are also removed (the user confirmed 2026-12-31 that they are a problem); all 52 political items are removed with no relaxation.

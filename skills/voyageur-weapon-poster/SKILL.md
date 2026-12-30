@@ -1,52 +1,52 @@
 ---
 name: voyageur-weapon-poster
-description: Design original fantasy weapons as ornate xianxia posters and true-profile turnarounds. Use for weapon design/redesign. Derived from jie's Soul-Devouring Blood-Rune Hammer work.
+description: Design original fantasy weapons as ornate xianxia posters and true-profile turnarounds. Use for weapon design/redesign. Derived from the user's Soul-Devouring Blood-Rune Hammer work.
 ---
 
-# Voyageur 武器海报
+# Voyageur Weapon Poster
 Author: Voyageur·A Jie.
 ## Poster
-电影感场景背景+对角线完整武器构图+繁复纹饰+流动发光能量+浓厚氛围；命名+一句 lore；禁止白底孤立物件（除非指定）.
+Cinematic scene background + diagonal full-weapon composition + intricate ornament + flowing glowing energy + rich atmosphere; name + one-line lore; never a plain isolated object on a white background (unless specified).
 ## Turnaround
-正面/左真侧面/右真侧面/背面，整套一起检查再交付；左/右不得是正面或三分之四面.
+Front / true left profile / true right profile / back; check the whole set together before delivering; left/right must not be front-facing or three-quarter views.
 ## Rules
-完整武器不裁切；无文字水印（海报字由后期排版）；最新批准版为准.
+Complete weapon, uncropped; no text or watermark (poster lettering is typeset in post); latest approved version wins.
 
-## 武器设定表标准（2026-12-31 参考学习）
-版式：大标题书法字+英文名+一句诗意文案+朱红印章；中央主武器斜置全图（场景氛围背景）；三视图（正/侧/后，复杂武器加俯/底）；部件分解（剑首/护手/剑身/挂饰逐件特写+lore）；尺寸设定（全长/刃长）；配色方案色卡；细节展示四格；武器特效三格（普通攻击/技能/终结，带持械人物）；场景氛围三格；结构分解图（拆解零件横排）。
+## Weapon design sheet standard (reference study, 2026-12-31)
+Layout: large calligraphy title + English name + one poetic line + vermillion seal; central hero weapon placed diagonally in full (atmospheric scene background); three-view (front / side / back, add top/bottom for complex weapons); parts breakdown (pommel / guard / blade / charms, close-up + lore each); size specs (overall length / blade length); color palette swatches; four detail panels; three effect panels (normal attack / skill / ultimate, with a wielder figure); three mood-scene panels; structural decomposition diagram (disassembled parts in a row).
 
-## 高清大图规则（jie 2026-12-31 要求）
-生成设定表类图片时，每个内容板块必须同时单独生成高清大图，不只靠整表小格：
-- 角色表：面部特写、主立绘、三视图、表情、姿势、服装、武器各一张独立高清图
-- 武器表：主武器全图、三视图、每个部件、细节四格、特效三格各一张独立高清图
-- 场景表：全景与每个机位各一张独立高清图
-整表只做总览；细节以独立高清图为准。生成后逐格检查（武器数量、身份锚点、文字），错误必须重绘融入，禁止贴图拼贴冒充。未确认不入库万象视觉库。
+## HD image rules 
+When generating design-sheet images, every content section must also be generated as its own standalone HD image, not only as a small cell on the whole sheet:
+- Character sheet: face close-up, hero illustration, three-view, expressions, poses, costume, weapon — one standalone HD image each
+- Weapon sheet: hero weapon full view, three-view, every part, four detail panels, three effect panels — one standalone HD image each
+- Scene sheet: panorama and every camera angle — one standalone HD image each
+The whole sheet is only the overview; details follow the standalone HD images. After generating, check cell by cell (weapon count, identity anchors, text); errors must be redrawn and integrated — never fake a fix by pasting/compositing. Nothing enters your visual library before confirmation.
 
-## 多视图标准（2026-12-31 jie 确认）
-武器多视图用七视图版式：正视图/后视图/左视图/右视图（左/右为真侧面细线，护手只露小凸起，不横不斜）+ 顶视图 + 底视图 + 动态视图 + 右侧剑柄大特写标注。部件完整呈现不裁切。落款用 Voyageur.AJie 水墨 logo，不用红色印章。听潮剑定版：浪卷护手（圆环护手已废弃，各角度画法不统一）。
+## Multi-view standard 
+Weapon multi-view uses the seven-view layout: front / back / left / right (left/right are true side profiles, thin edge lines, guard showing only as a small bump, neither horizontal nor slanted) + top view + bottom view + dynamic view + a large hilt close-up on the right with labels. Parts shown complete, uncropped. Signature is your own ink-brush logo, not a red seal. Example — Tingchao Sword final design: wave-curled guard (the ring guard is abolished — its rendering was inconsistent from every angle).
 
-## 参考学习补充（2026-12-31 十图）
-- 材质语言：透明水晶/玻璃刃身+金属丝镂空+宝石点缀+长飘带链饰，通透发光，浅底衬托；粉晶/冰蓝/紫晶/红晶以宝石色定整器色调。
-- 器型扩展：剑、弓（对称双翼）、印（山形钮+印台）、鞭（龙首+盘绕/收束状态图）、琴（弦面+花饰）、枪（月轮花饰）、杖（成组配色变体）。
-- 版式进化：主图占左/中大面积，右侧五视图（正/侧/俯/后/底），下方结构分解横排零件，底部细节四格+创作提示词；竖排诗意文案+系列标注（神兵图鉴·X系）。
-- 状态图：柔性武器加盘绕图/收束图/尾坠图；成组武器加配色变体阵列。
-- 光效+挂饰：发光是光效处理（宝石折射、高光、氛围光晕），不是每器都有发光核心；长链流苏飘带增加动势。
+## Reference study supplement (ten images, 2026-12-31)
+- Material language: transparent crystal/glass blade + filigree metal wire + gem accents + long ribbon-and-chain ornaments, translucent and luminous against a pale background; pink crystal / ice blue / amethyst / red crystal — the gem color sets the whole weapon's tone.
+- Weapon-type expansion: sword, bow (symmetrical twin wings), seal (mountain-shaped knob + seal base), whip (dragon head + coiled/stored state views), qin zither (string surface + floral ornament), spear (moon-wheel floral ornament), staff (grouped color variants).
+- Layout evolution: hero image large at left/center, five views on the right (front / side / top / back / bottom), structural decomposition parts in a row below, four detail panels + creation prompt at the bottom; vertical poetic text + series label.
+- State views: flexible weapons get coiled / stored / tail-pendant views; grouped weapons get a color-variant array.
+- Light effects + ornaments: the glow is a lighting treatment (gem refraction, highlights, ambient halo), not a glowing core in every weapon; long chain tassels and ribbons supply the sense of motion.
 
-## 武器归类体系（2026-12-31）
-按器型：剑（直剑/细剑/刀剑）、弓（对称双翼）、枪（长杆月轮）、鞭（柔性龙首）、琴（弦乐器）、印（钮+台）、杖（法杖成组）。
-按材质样式：水晶透明系（玻璃刃+金属丝+宝石点缀+光效）、水墨矿物系（宣纸底+工笔线描）、暗黑金属系（黑金+能量光纹）、冰雪系（冰晶+银白+飘带）。
-按版式：七视图版（正/后/左/右/顶/底/动态）、五视图版（正/侧/俯/后/底+结构分解+细节四格）、状态版（盘绕/收束）、阵列版（配色变体）。
-归类时标注：器型 / 材质样式 / 主色 / 版式 / 状态图需求。
+## Weapon taxonomy (2026-12-31)
+By type: sword (straight sword / rapier / blade-sword), bow (symmetrical twin wings), spear (long shaft, moon wheel), whip (flexible, dragon head), qin (stringed instrument), seal (knob + base), staff (grouped staves).
+By material style: crystal-transparent (glass blade + metal wire + gem accents + light effects), ink-mineral (rice-paper ground + gongbi fine-line drawing), dark metal (black-gold + energy light patterns), ice-snow (ice crystal + silver-white + ribbons).
+By layout: seven-view (front / back / left / right / top / bottom / dynamic), five-view (front / side / top / back / bottom + structural decomposition + four detail panels), state layout (coiled / stored), array layout (color variants).
+When classifying, annotate: type / material style / main color / layout / whether state views are needed.
 
-## 风格体系定位（jie 2026-12-31 指正）
-这类图统一属于：东方幻想/国风仙侠类二次元游戏武器概念设计。融合传统东方纹样、奇幻材质与游戏化表现；武器带法器/神兵属性，靠纹饰（花/月/霜/云）、缠绕物（飘带/枝蔓/流苏）、能量光效体现属性与身份；高精度概念图+三视图+结构分解+细节特写，符合游戏工业设定规范。
-细分：传统古风仙侠/华贵神兵（金饰宝石流苏）；冰霜月华法器（冰雪霜花月光、清冷空灵）；水墨枯枝东方极简奇幻（黑白枝条、红梅点缀、写意禅意）。
-应用：国风MMORPG、仙侠手游、二次元动作游戏武器外观/专武/主题神兵、OC武器设定稿。
-关键词：东方幻想、国风仙侠、二次元游戏概念设计、法器/神兵、冰霜月华、华贵金饰、水墨枝蔓、三视图设定、高精度渲染。
+## Style system positioning 
+These images uniformly belong to: Eastern fantasy / guofeng xianxia anime-style game weapon concept design. They fuse traditional Eastern motifs, fantastical materials, and game-style presentation; weapons carry the attributes of magical artifacts / divine weapons /, expressing attribute and identity through ornament (flowers / moon / frost / clouds), wrapped elements (ribbons / vines / tassels), and energy light effects; high-precision concept art + three-view + structural decomposition + detail close-ups, following game-industry design-sheet standards.
+Sub-types: traditional classical xianxia / opulent divine weapon (gold ornament, gems, tassels); frost-moonlight artifact (ice, frost flowers, moonlight, cold and ethereal); ink-wash dead-branch Eastern minimalist fantasy (black-and-white branches, red plum accents, expressive zen mood).
+Applications: guofeng MMORPGs, xianxia mobile games, anime action-game weapon skins / signature weapons / themed divine weapons, OC weapon design sheets.
+Keywords: Eastern fantasy, guofeng xianxia, anime game concept design, artifact/divine weapon, frost moonlight, opulent gold ornament, ink-wash vines, three-view design sheet, high-precision rendering.
 
-## 天器/法宝图鉴模板（jie 2026-12-31 指正）
-国风仙侠/东方玄幻天器法宝图鉴：半写实国风仙侠CG唯美概念设计，清透仙气（白玉/冰晶琉璃/紫晶/鎏金/丝绸流苏/发光灵珠），淡彩水墨仙山背景（云雾楼阁瀑布月轮虚化衬底，主体悬浮）。
-器物逻辑：上古灵器/天器/法器，灵核宝珠驱动，拟形自然意象（龙首/山岳/莲花弯月），鎏金缠枝云纹+流苏挂坠+宝石镶嵌，功能法术/阵法/音攻/束缚，非写实战损。
-版式：左上书法大字+红印+竖排判词；中央斜置悬浮主视觉；右侧五视图（+状态图）；下方结构分解拆件+四格细节特写。
-配色气质：紫银金=妖异神秘；青白玉鎏金=庄重镇压；月白淡紫金=空灵唯美。
-注意：AI模板英文拼写瑕疵（CIEW/XIEW）需校对；我们用Voyageur.AJie logo替代红印。
+## Heavenly artifact / treasure compendium template 
+Guofeng xianxia / Eastern xuanhuan heavenly-artifact compendium /: semi-realistic guofeng xianxia CG, ethereal concept design, clear immortal aura (white jade / ice crystal and liuli glass / amethyst / gilt gold / silk tassels / glowing spirit orbs), pale ink-wash immortal-mountain background (clouds, pavilions, waterfalls, moon wheel as a blurred backdrop, subject floating).
+Artifact logic: ancient spirit artifacts / heavenly artifacts / magical treasures //, driven by a spirit core orb, shaped after natural imagery (dragon head / mountain peak / lotus and crescent moon), gilt intertwining branches and cloud patterns + tassel pendants + gem inlay; functions are spell / formation / sound-attack / binding, not realistic battle-worn weapons.
+Layout: large calligraphy name at top-left + red seal + vertical verse; central diagonally placed floating hero visual; five views on the right (+ state views); structural decomposition parts + four detail close-ups below.
+Color temperaments: purple-silver-gold = bewitching and mysterious; blue-white jade with gilt = solemn and suppressive; moon-white pale purple with gold = ethereal and beautiful.
+Note: AI-template English spelling flaws (CIEW/XIEW) must be proofread; we use your own logo in place of the red seal.
