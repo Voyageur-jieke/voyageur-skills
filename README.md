@@ -2,8 +2,8 @@
 
 Original creative skills by Voyageur.AJie, built from my own design sheets and workflow, with structure borrowed from open prompt libraries (credited per skill).
 
-Each skill is bilingual: `SKILL.md` is English (default), `SKILL.zh.md` is Chinese. Download only the one you need.
-每个 skill 双语：`SKILL.md` 英文版（默认），`SKILL.zh.md` 中文版，按需下载。
+Skills are split by language: `skills/en/` English, `skills/zh/` Chinese. Download only the folder you need.
+Skill 按语言分文件夹：`skills/en/` 英文，`skills/zh/` 中文，按需下载。
 
 | Skill | Purpose / 用途 |
 |---|---|
