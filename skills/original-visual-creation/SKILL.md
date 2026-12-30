@@ -68,3 +68,6 @@ Present library matches as options with credit; jie's sheet system wins on confl
 
 ## 画风前置
 创作前先用 voyageur-style-atlas 选画风（五维拆解：骨/皮/色/光/魂），成品标注画风双编号。
+
+## 板块独立高清图（2026-12-31）
+设定表每个板块单独生成高清大图（见 voyageur-weapon-poster 高清大图规则），整表为总览。逐格 QA：武器数量、身份锚点、妆造服饰、文字；修正必须重绘融入，禁止贴图。只存 jie 确认的最终版进万象视觉库，中间稿/参考图不入库。
