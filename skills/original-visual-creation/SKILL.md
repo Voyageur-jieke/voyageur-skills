@@ -65,3 +65,6 @@ Present library matches as options with credit; jie's sheet system wins on confl
 5. Blunt feedback ("ugly", "not good-looking"): take plainly, change direction, don't defend.
 6. Finished work goes into 万象视觉库 (daily rescan picks it up; 设定表 filter for sheets) with name/epithet/palette/prompt metadata so it can be retrieved and reused in recipes.
 7. No background generation/scheduling/installing without jie's explicit instruction.
+
+## 画风前置
+创作前先用 voyageur-style-atlas 选画风（五维拆解：骨/皮/色/光/魂），成品标注画风双编号。
