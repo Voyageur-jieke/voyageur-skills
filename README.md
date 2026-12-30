@@ -1,15 +1,23 @@
-# Voyageur Skills · 𝓥𝓸𝔂𝓪𝓰𝓮𝓾𝓻· A Jie
+# Voyageur Skills · Voyageur.AJie
 
-Original creative skills by Voyageur·A Jie, built from my own design sheets and workflow, with structure borrowed from open prompt libraries (credited per skill).
+Original creative skills by Voyageur.AJie, built from my own design sheets and workflow, with structure borrowed from open prompt libraries (credited per skill).
 
-| Skill | 用途 |
+Each skill is bilingual: `SKILL.md` is English (default), `SKILL.zh.md` is Chinese. Download only the one you need.
+每个 skill 双语：`SKILL.md` 英文版（默认），`SKILL.zh.md` 中文版，按需下载。
+
+| Skill | Purpose / 用途 |
 |---|---|
-| original-visual-creation | 原创视觉创作总纲：角色/场景/武器/插画/视频 |
-| voyageur-character-sheet | 角色设定表：三视图/表情/服装拆解/总提示词 |
-| voyageur-scene-sheet | 场景多机位：9机位网格/布局/光影 |
-| voyageur-weapon-poster | 武器海报与真侧面四视图 |
-| voyageur-prompt-hunter | 提示词检索、借鉴与改写 |
-| voyageur-video-director | 视频分镜、多段链式衔接 |
-| voyageur-card-forge | 游戏卡牌系统与动画 |
+| original-visual-creation | Original visual creation: characters / scenes / weapons / illustration / video |
+| voyageur-character-sheet | Character design sheets: three-view / expressions / costume / master prompt |
+| voyageur-scene-sheet | Scene sheets: 9-camera grid / layout / lighting |
+| voyageur-weapon-poster | Weapon posters, multi-view sheets, artifact compendium |
+| voyageur-prompt-hunter | Prompt optimization: reference structure rewritten into your own library |
+| voyageur-video-director | Video storyboard, multi-part chaining |
+| voyageur-card-forge | Game card systems and animation |
+| voyageur-style-atlas | Art style atlas: five-dimension breakdown, dual codes |
+
+## Prompts / 提示词库
+`prompts/` — bilingual prompt cards (English + Chinese in one file), categorized by English folder names.
+双语提示词卡（中英同文件），英文文件夹分类。
 
 Install: copy a skill folder into your agent's skills directory.
