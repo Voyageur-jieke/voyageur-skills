@@ -32,3 +32,4 @@ Reference prompts are only raw material. The goal is to **dissect, optimize, and
 - Election-poster templates are also removed (the user confirmed 2026-12-31 that they are a problem); all 52 political items are removed with no relaxation.
 
 - Card format: English block first (prompt + negative in one code block), Chinese block second (prompt + negative in one code block); never interleave EN/CN, so users copy in one click.
+- Each card has Concise and Detailed versions in both languages: English block (Concise code block, Detailed code block), then Chinese block (concise, detailed). Concise keeps all key elements tight; Detailed is structured [Subject][Environment][Lighting][Specs].
