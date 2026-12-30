@@ -17,12 +17,8 @@ Author: Voyageur·A Jie. Bilingual prompts (English + Chinese in one file). / �
 - others/ 其他
 
 ## Card format / 卡片格式
-# V-PROMPT-XXX Title / 标题
-Category: ... / 归类：...
-## Prompt (EN)
-## 提示词（中文）
-## Negative prompt (EN)
-## 负面提示词（中文）
+English block first (prompt + negative together, one copy), then Chinese block (prompt + negative together, one copy). Never interleave EN/CN.
+英文整块在前（提示词+负面一起，一键复制），中文整块在后（提示词+负面一起），不英中交错。
 
 ## Rules / 规则
 Reference prompts are raw material only: extract structure, rewrite in jie's style, never copy verbatim. Political content removed. / 参考只借结构，重写成自己的，不照抄。涉政剔除。

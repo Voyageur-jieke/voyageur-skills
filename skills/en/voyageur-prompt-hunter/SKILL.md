@@ -30,3 +30,5 @@ Reference prompts are only raw material. The goal is to **dissect, optimize, and
 - Keep all categories (the user, 2026-12-31): not only guofeng — real-person selfies / product / social media are all needed; remove only the sensitive category (minors, nudity/pornography, celebrity face-swaps). Prompts are reference structure only; the concrete style is redesigned per the user's direction at the time.
 - Sensitivity standard (clarified by the user, 2026-12-31): sensitive = political content (political figures / elections / propaganda, etc.) — remove those; keep all other categories as reference, restyling per direction.
 - Election-poster templates are also removed (the user confirmed 2026-12-31 that they are a problem); all 52 political items are removed with no relaxation.
+
+- Card format: English block first (prompt + negative in one code block), Chinese block second (prompt + negative in one code block); never interleave EN/CN, so users copy in one click.
