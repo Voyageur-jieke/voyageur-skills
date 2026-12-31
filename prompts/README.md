@@ -3,6 +3,7 @@ Author: Voyageur·A Jie. Bilingual prompts (English + Chinese in one file). / �
 
 ## Categories / 分类
 - character/ 人物
+- game-asset/ 游戏资产
 - scene/ 场景
 - weapon/ 武器
 - product/ 产品
@@ -21,4 +22,4 @@ English block first (prompt + negative together, one copy), then Chinese block (
 英文整块在前（提示词+负面一起，一键复制），中文整块在后（提示词+负面一起），不英中交错。
 
 ## Rules / 规则
-Reference prompts are raw material only: extract structure, rewrite in jie's style, never copy verbatim. Political content removed. / 参考只借结构，重写成自己的，不照抄。涉政剔除。
+Original prompt collection by Voyageur.AJie. Political content excluded. / Voyageur.AJie 原创提示词库，涉政内容不收录。
