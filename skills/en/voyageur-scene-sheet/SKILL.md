@@ -9,3 +9,6 @@ Author: Voyageur·A Jie.
 Scene overview (name / style / core elements / use); spatial structure and layout (axis / numbered zones / section view); 9-camera grid: front axis / low angle / high angle / close shot / side / rear / aerial / close-up / mood, each annotated with camera position + focal length 16–35mm; material and detail swatches; lighting and color (time of day / key light / fill light / named palette); scene master prompt + per-camera prompts (copyable).
 ## Rules
 Spatial logic must be self-consistent with normal gravity; architecture stays consistent across all camera angles of the same scene; when serving video, annotate the recommended camera-movement path.
+
+## Multi-camera consistency acceptance (adopted 2026-12-31, round-two learning, high-weight batch)
+Landmarks carry coordinates (relative position + screen share), cross-checked across camera positions; back/reverse-only information is listed as its own master bound to a version number; main light direction and color card carry numbers (angle / color temperature / main color values), identical across positions; positions not shown are recorded as unverified, never passed. Inspection order: whole at native size → joints → side-by-side with references → item table; for sets, side-by-side first → one by one → side-by-side again.

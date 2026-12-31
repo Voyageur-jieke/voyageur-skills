@@ -96,3 +96,15 @@ Every section of a design sheet also gets its own standalone HD image (see the H
 - Semantic payload (tier badges, stars, card names, text, numbers) stays out of generation; preserve or composite in post, verify character by character and color by color.
 - Diagnose drift by shape (same-direction: delete text; scattered: cut density; face stable action chaotic: split action), minimal-prompt sequential 2+2, reference images carry failure signatures.
 - Character three-view fixed acceptance order: silhouette/proportions → left-right coordinates → closure/back master → hair-length anchor → color sampling → must-not-appear list; unseen views recorded as unverified.
+
+## Adopted practices, fourth batch (2026-12-31 round-two learning, high weight)
+- Three quantity anchors (length endpoint / count distribution / intensity traces) + detail counts variables not length; coarse before fine, one element at a time.
+- Detailed version is the spec sheet, scheduling sentences extracted for the model; cut versions carry version numbers and are voided, not patched; beats write order, shot size writes screen share.
+- At most 3 anchors per shot; over 3 locked items, split first; feed only this shot's assets; invariant column copied verbatim; on conflict delete the text side first.
+- One variable budget table (camera / character / reflective surfaces / lip sync / lock state); tail-frame crop interpolation; midpoint sampling for unstructured areas; five-column collapse ledger.
+- Split at landing points; correctness before consistency; seam before/after frames checked on four items.
+- Deliberate-conflict probes for reference images: two agreeing images passing proves nothing; conflict probe + no-declaration group + swapped-order group, stills before video, decision line fixed before running, conclusions carry shot-size tier and expiry; out-of-jurisdiction content cropped or masked at the source.
+- Cheap-look diagnosis order: grayscale masses → screen-share separation → light/color-temperature separation → rein in main colors → particles last; screen-share coordinates in the storyboard; scale references checked against people, doors, trees, houses.
+- Whole-set QA: native-size whole → joints → side-by-side with references → item table; with only one reference, passes are recorded as false passes, not qualified; verdicts are pass / fail / unjudged, unjudged never counts as pass; local repaint verdicts re-check outside the edited range.
+- Task sheet / receipt: locked column names acceptance frames, delegated column receipts report actual choices, two stop conditions stated, spec cells complete, audio verified separately.
+- Prompt-library engineering: frontmatter master, small enum vocabularies, IDs only grow, indexes by use scenario, acceptance counts uses with zero reported as zero, retrieval probes before expanding.
