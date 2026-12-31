@@ -33,3 +33,5 @@ Negative: fire element, second sword, calm static pose, extra characters, text, 
 
 负面：火焰属性，第二把剑，静止姿势，多余人物，文字，水印，手指畸形，多余手指，面部模糊，标志
 ```
+
+> 参考来源：网络收集，仅供学习参考，版权归原作者。/ Reference source: collected online for study only.

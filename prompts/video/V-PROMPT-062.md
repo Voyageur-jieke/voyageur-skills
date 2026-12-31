@@ -33,3 +33,5 @@ Negative: second sword, extra characters, deformed hands, dark gloomy light, tex
 
 负面：第二把剑，多余人物，手指畸形，昏暗无光，文字，水印，标志，手指畸形，多余手指，面部模糊，标志
 ```
+
+> 参考来源：网络收集，仅供学习参考，版权归原作者。/ Reference source: collected online for study only.

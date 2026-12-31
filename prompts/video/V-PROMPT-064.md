@@ -33,3 +33,5 @@ Negative: small normal sword, smiling cheerful, clean modern city, extra charact
 
 负面：普通小剑，微笑欢快，整洁现代城市，多余人物，文字，水印，手指畸形，多余手指，面部模糊，标志
 ```
+
+> 参考来源：网络收集，仅供学习参考，版权归原作者。/ Reference source: collected online for study only.

@@ -33,3 +33,5 @@ Negative: second sword, standing pose, warm sunny mood, extra characters, text, 
 
 负面：第二把剑，站立姿势，暖阳欢快氛围，多余人物，文字，水印，手指畸形，多余手指，面部模糊，标志
 ```
+
+> 参考来源：网络收集，仅供学习参考，版权归原作者。/ Reference source: collected online for study only.

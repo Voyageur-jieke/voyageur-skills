@@ -33,3 +33,5 @@ Negative: water element, gentle smile, bright clean background, extra characters
 
 负面：水属性，温柔微笑，明亮整洁背景，多余人物，文字，水印，手指畸形，多余手指，面部模糊，标志
 ```
+
+> 参考来源：网络收集，仅供学习参考，版权归原作者。/ Reference source: collected online for study only.
