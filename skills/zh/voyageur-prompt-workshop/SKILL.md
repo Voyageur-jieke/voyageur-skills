@@ -86,3 +86,4 @@ Author: Voyageur·A Jie.
 - 京阿尼风：精致作画、细腻光影、日常治愈、头发高光讲究。关键词 Kyoto Animation style, delicate lighting, slice of life。
 - 骨头社风（BONES）：流畅动作、夸张透视、热血少年。关键词 BONES style, fluid action, dynamic perspective。
 注意：工作室/IP画风只借技法特征，提示词不写原作角色名，入库卡用技法描述替代专名。
+- 视频提示词卡详细版必须含【分镜时序】（按秒分段：景别+动作）与【运镜】（推/环绕/跟拍/甩镜转场/慢动作节点），不能只有主体环境光影。

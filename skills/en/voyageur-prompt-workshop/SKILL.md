@@ -86,3 +86,4 @@ Fit the skeleton first, then fill slots; section order fixed, jurisdiction per t
 - Kyoto Animation: refined drawing, delicate light, slice-of-life healing, careful hair highlights.
 - BONES: fluid action, exaggerated perspective, hot-blooded shonen.
 Note: studio/IP styles borrow technique only; prompt cards use technique descriptions, never original character names.
+- Detailed video prompt cards must include [Storyboard Timing] (second-by-second shot scale + action) and [Camera] (push/orbit/tracking/whip-pan transitions/slow-motion beats), not only subject/environment/lighting.
