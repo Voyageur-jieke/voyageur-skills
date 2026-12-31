@@ -11,7 +11,7 @@ Skill 按语言分文件夹：`skills/en/` 英文，`skills/zh/` 中文，按需
 | voyageur-character-sheet | Character design sheets: three-view / expressions / costume / master prompt |
 | voyageur-scene-sheet | Scene sheets: 9-camera grid / layout / lighting |
 | voyageur-weapon-poster | Weapon posters, multi-view sheets, artifact compendium |
-| voyageur-prompt-hunter | Prompt library: build and optimize your own prompt collection |
+| voyageur-prompt-workshop | Prompt library: build and optimize your own prompt collection |
 | voyageur-video-director | Video storyboard, multi-part chaining |
 | voyageur-card-forge | Game card systems and animation |
 | voyageur-style-atlas | Art style atlas: five-dimension breakdown, dual codes |
