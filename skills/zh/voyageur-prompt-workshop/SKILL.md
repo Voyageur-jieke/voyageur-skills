@@ -76,3 +76,13 @@ Author: Voyageur·A Jie.
 - 动画分镜：景别占屏→调度层写死→表演三拍→光向→接缝点。
 - 游戏 CG 视频：六段（主体/动作/镜头/光线/风格/约束）管辖分明，一镜一动作一运镜，锚点≤3。
 - 镜头语言：视角（平/仰/俯/过肩）→焦段→布光方向与色温→景深→运镜一词+速度。
+
+## 动漫工作室画风（2026-01-01）
+- 鬼灭风（ufotable）：墨线感粗描边、浮世绘纹样特效（水浪/火焰/雷电具象化）、高饱和强对比、大正时代氛围。关键词 ufotable style, bold ink outlines, ukiyo-e wave patterns, vivid saturated colors, dynamic sword effects。
+- 咒术回战风（MAPPA）：粗粝线条、暗色调、咒力烟雾特效、现代都市、电影感构图。关键词 MAPPA style, rough linework, dark palette, cursed energy smoke。
+- 进击的巨人风（WIT/MAPPA）：厚重线条、写实比例、油画感天空、压抑史诗氛围。关键词 Attack on Titan style, thick outlines, realistic proportions, painterly sky。
+- 新海诚风：超精细背景、通透蓝天积雨云、逆光透光、胶片色彩、青春忧伤。关键词 Makoto Shinkai style, detailed background, luminous sky, backlight transparency。
+- 吉卜力风：手绘水彩、柔和色调、田园自然、圆润人物、治愈童话。关键词 Studio Ghibli style, hand-painted watercolor, soft palette, pastoral。
+- 京阿尼风：精致作画、细腻光影、日常治愈、头发高光讲究。关键词 Kyoto Animation style, delicate lighting, slice of life。
+- 骨头社风（BONES）：流畅动作、夸张透视、热血少年。关键词 BONES style, fluid action, dynamic perspective。
+注意：工作室/IP画风只借技法特征，提示词不写原作角色名，入库卡用技法描述替代专名。

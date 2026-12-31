@@ -76,3 +76,13 @@ Fit the skeleton first, then fill slots; section order fixed, jurisdiction per t
 - Animation storyboard: shot size screen share → fixed scheduling layer → performance three beats → light direction → seam points.
 - Game CG video: six sections (subject/action/camera/light/style/constraints) with clear jurisdiction, one action and one camera move per shot, anchors ≤3.
 - Camera language: viewpoint (eye-level/low/high/over-shoulder) → focal length → lighting direction and temperature → depth of field → one camera-move word + speed.
+
+## Anime Studio Styles (2026-01-01)
+- Demon Slayer / ufotable: bold ink outlines, ukiyo-e pattern effects (water/flame/lightning made tangible), vivid saturation, Taisho-era mood.
+- Jujutsu Kaisen / MAPPA: rough linework, dark palette, cursed-energy smoke, modern city, cinematic framing.
+- Attack on Titan: thick outlines, realistic proportions, painterly sky, oppressive epic mood.
+- Makoto Shinkai: ultra-detailed backgrounds, luminous blue sky and cumulonimbus, backlight transparency, film color, youthful melancholy.
+- Studio Ghibli: hand-painted watercolor, soft palette, pastoral nature, rounded characters, healing fairy tale.
+- Kyoto Animation: refined drawing, delicate light, slice-of-life healing, careful hair highlights.
+- BONES: fluid action, exaggerated perspective, hot-blooded shonen.
+Note: studio/IP styles borrow technique only; prompt cards use technique descriptions, never original character names.

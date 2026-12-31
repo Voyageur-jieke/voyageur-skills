@@ -50,3 +50,11 @@ These come from learning proposals and are not final rules until tested; verify 
 - O9 First-frame image-to-video anchors keep only an ID + 1-2 countable markers, no appearance restatement. Test: same first frame, two versions (restated / ID-only), one shot each; finalize only if ID-only is no worse on face drift and marker retention.
 - O11 Scout shot of 4-6 seconds containing a full action cycle, receipt reporting which dimensions were and were not verified. Test: run a scout before Part 1 of the next multi-part series; finalize only if scout conclusions match the final result.
 - O14 Seam table adds shot-size anchor switching + bridge anchor (costume main color) + small accessories by position only. Test: write one shot-size-change seam this way and compare seam frames against the old method; finalize only if the bridge anchor holds and accessories do not mirror.
+
+## Ruins Swordswoman CG Short Style (2027-01-01)
+Style: semi-realistic 3D donghua CG, near-real skin and cloth, anime features; strong depth of field, lens flare, blown highlights, film grain.
+Characters: everyday modern clothes (white shirt/hoodie/pleated skirt/round glasses) contrasted with fantasy weapons; short/silver/long black hair, cold restrained expressions.
+Weapon effects: transparent crystal blades, elemental energy (water/fire/lightning/light rings) flowing along the blade, sparks and particles, weapon glow as key light.
+Setting: ruined city/collapsed cathedral/smoke background, cold gray-blue environment against warm or cold weapon light; daily life beside apocalypse.
+Camera: low-angle up shots, weapon crossing foreground, look-back close-ups, side-profile bow draw; slow-motion feel, wind in hair and clothes.
+Mood: quiet daily calm versus combat power, cold broken beauty, youthful.
