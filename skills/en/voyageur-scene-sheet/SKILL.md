@@ -12,3 +12,6 @@ Spatial logic must be self-consistent with normal gravity; architecture stays co
 
 ## Multi-camera consistency acceptance (adopted 2026-12-31, round-two learning, high-weight batch)
 Landmarks carry coordinates (relative position + screen share), cross-checked across camera positions; back/reverse-only information is listed as its own master bound to a version number; main light direction and color card carry numbers (angle / color temperature / main color values), identical across positions; positions not shown are recorded as unverified, never passed. Inspection order: whole at native size → joints → side-by-side with references → item table; for sets, side-by-side first → one by one → side-by-side again.
+
+## Execution steps (completed 2026-12-31)
+Steps: fix spatial structure and the landmark coordinate table before generating; all nine camera positions share the same landmark table and main-light numbers, changing only position and focal length; every position also as its own HD large image, the nine-grid as overview only; when serving video, mark recommended camera paths and seam points; before delivery verify the whole set by multi-camera consistency acceptance, unseen positions recorded as unverified.

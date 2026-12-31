@@ -63,3 +63,16 @@ Each card also carries photography tags where applicable: viewpoint + lighting +
 - Card acceptance line: every card carries an acceptance line naming which numbers to check after generation (screen share / grayscale landing / scale references), on the same layer as the three-tier annotation and separate from the copy block.
 - Library engineering fields (fixed before transplant starts): Markdown + YAML frontmatter is the master; indexes are rebuildable, never hand-written on both sides. Enums are fixed small vocabularies; stable IDs only grow, never change; trigger words go into index lines separately; indexes organize by use scenario, not source. Collection acceptance counts real uses, not stock, reporting zero as zero; on intake, write who opens it next and when, bound to an existing action; freeze new intake when untested stock exceeds its cap; gather 10-20 retrieval probes before expanding to verify recall.
 - Two-pass method: first pass intuition decides where to stop (which second/frame); second pass checklist only vetoes hard flaws, never changes tone. The cover test separates intuition from habit (does removing it lose information or only reassurance?).
+
+## Category skeleton table (completed 2026-12-31, refined per category during transplant)
+Fit the skeleton first, then fill slots; section order fixed, jurisdiction per the section rules:
+- Game assets: single subject + facing/screen share → material and wear → light direction/temperature → background isolation (solid/transparent intent) → parameters; negatives against multiples, fusion, text.
+- Illustration/cards: identity anchors ≤3 → pose and eyeline → costume layers → mood lighting → frame whitespace; semantic payload stays out of generation.
+- Weapons/artifacts: silhouette → material and ornament → light treatment (refraction/highlight/ambient glow, not a glowing core) → layout (diagonal full weapon / atlas multi-view); negatives against duplicates and deformed edges.
+- Effects/skills: origin point → spread direction and landing → sequence → density distribution (dense center, sparse edge) → alignment with main light; negatives against covering face or markers.
+- Materials/textures: base material → texture scale and direction → roughness/reflection → seamless tiling intent → neutral lighting; negatives against seams, perspective, objects entering frame.
+- Character/scene modeling three-view: master anchors → front/true-side/back coordinates → proportion numbers → color-card values → must-not-appear list.
+- Real-person photography: identity anchors → action and hand landing → imaging-layer defects → flaws bound to motion → acceptance-list small markers.
+- Animation storyboard: shot size screen share → fixed scheduling layer → performance three beats → light direction → seam points.
+- Game CG video: six sections (subject/action/camera/light/style/constraints) with clear jurisdiction, one action and one camera move per shot, anchors ≤3.
+- Camera language: viewpoint (eye-level/low/high/over-shoulder) → focal length → lighting direction and temperature → depth of field → one camera-move word + speed.
