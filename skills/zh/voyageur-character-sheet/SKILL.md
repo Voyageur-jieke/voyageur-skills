@@ -19,3 +19,6 @@ Author: Voyageur·A Jie. Original skill; structure inspired by freestylefly char
 光影镜头：强逆光/侧逆光金色轮廓光，斑驳光影丁达尔效应，焦外光斑浮尘火星粒子，浅景深聚焦眼神，暗青黑背景+暖金高光冷暖高对比。
 关键词：半写实3D国漫CG、AI唯美厚涂、国风玄幻神女、清冷破碎感、BJD瓷肌、金银发冠、动态乱发、电影感逆光、焦外光斑粒子、浅景深特写、梦幻宿命感。
 英文：semi-realistic 3D donghua CG, ethereal Chinese fantasy goddess, porcelain skin, ornate gold/silver hairpiece, windblown dark hair, cinematic backlighting, bokeh particles, shallow depth of field, melancholic broken beauty, high-detail AI illustration.
+
+## 三视图验收顺序（2026-12-31 第二轮学习采纳，最高权重批）
+固定顺序逐项验，不靠一句「整套检查」：①剪影与比例数字（占高、头身比）→②左右表坐标（左右件位置、单侧配饰方位）→③闭合与背面正本（背面独有信息单独列正本，正本版本号绑左右表，防拼图定版）→④发长锚（终点+可见状态）→⑤吸色对主色→⑥不该出现清单（多余武器/配饰/文字，出现即不合格）。未出现的机位记未验，不记通过。
