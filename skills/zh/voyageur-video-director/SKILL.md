@@ -1,6 +1,6 @@
 ---
 name: voyageur-video-director
-description: Turn original designs/ideas into cinematic video prompts and multi-part series plans in jie's locked style: storyboard first, 10s continuous shots, sequential chaining, join QA. Use for video creation from characters/scenes.
+description: Turn original designs/ideas into cinematic video prompts and multi-part series plans in 用户的 locked style: storyboard first, 10s continuous shots, sequential chaining, join QA. Use for video creation from characters/scenes.
 ---
 
 # Voyageur 视频导演

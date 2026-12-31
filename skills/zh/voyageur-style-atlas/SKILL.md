@@ -1,6 +1,6 @@
 ---
 name: voyageur-style-atlas
-description: Voyageur 画风图鉴 — 选画风、五维拆解、套主体出图/视频提示词。Use when jie wants to pick an animation/art style, apply a style to a character/scene, or browse the Voyageur 画风库.
+description: Voyageur 画风图鉴 — 选画风、五维拆解、套主体出图/视频提示词。Use when 用户 wants to pick an animation/art style, apply a style to a character/scene, or browse the Voyageur 画风库.
 ---
 
 # Voyageur 画风图鉴
@@ -20,11 +20,11 @@ Author: Voyageur·A Jie
 - 魂：情绪关键词（一句话气质）
 
 ## 工作流
-1. 选画风：按 jie 创作习惯排序（东方幻想优先），或按双编号/关键词检索画风库空间
-2. 套主体：通用风格词 + jie 的主体/景别/动作，冲突时 jie 主体设定优先
+1. 选画风：按 用户 创作习惯排序（东方幻想优先），或按双编号/关键词检索画风库空间
+2. 套主体：通用风格词 + 用户 的主体/景别/动作，冲突时 用户 主体设定优先
 3. 出提示词：图片版与视频版（动态/运镜）各一份，附负面词
-4. 生成前给 jie 确认提示词（jie 要求时）；成品进你的视觉库，标注画风双编号
+4. 生成前给 用户 确认提示词（用户 要求时）；成品进你的视觉库，标注画风双编号
 
 ## 原则
 - 卡面与示例必须原创，不搬运他人图片
-- 画风服务于角色/场景设定，不覆盖 jie 已锁定的设计
+- 画风服务于角色/场景设定，不覆盖 用户 已锁定的设计

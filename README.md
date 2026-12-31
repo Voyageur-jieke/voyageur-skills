@@ -15,6 +15,7 @@ Skill 按语言分文件夹：`skills/en/` 英文，`skills/zh/` 中文，按需
 | voyageur-video-director | Video storyboard, multi-part chaining |
 | voyageur-card-forge | Game card systems and animation |
 | voyageur-style-atlas | Art style atlas: five-dimension breakdown, dual codes |
+| voyageur-dev-spec | Dev spec manual system: read-first manual, volumes by work type, rollback, cross-AI handoff |
 
 ## Prompts / 提示词库
 `prompts/` — bilingual prompt cards (English + Chinese in one file), categorized by English folder names.

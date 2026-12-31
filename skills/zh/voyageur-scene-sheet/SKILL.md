@@ -1,6 +1,6 @@
 ---
 name: voyageur-scene-sheet
-description: Create original scene design sheets with 9-camera grid, spatial layout, materials, lighting/color logic. Use for original environments for illustration/video. Derived from jie's 天宫仙境·凌霄殿/万丈深渊·空中楼阁 sheets.
+description: Create original scene design sheets with 9-camera grid, spatial layout, materials, lighting/color logic. Use for original environments for illustration/video. Derived from 用户的 天宫仙境·凌霄殿/万丈深渊·空中楼阁 sheets.
 ---
 
 # Voyageur 场景多机位
