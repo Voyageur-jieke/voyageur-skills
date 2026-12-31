@@ -2,8 +2,8 @@
 
 Original creative skills by Voyageur.AJie, built from my own design sheets and workflow.
 
-Skills are split by language: `skills/english/` English, `skills/chinese/` Chinese. Download only the folder you need.
-Skill 按语言分文件夹：`skills/english/` 英文，`skills/chinese/` 中文，按需下载。
+Skills are split by language: `skills/en/` English, `skills/zh/` Chinese. Download only the folder you need.
+Skill 按语言分文件夹：`skills/en/` 英文，`skills/zh/` 中文，按需下载。
 
 | Skill | Purpose / 用途 |
 |---|---|

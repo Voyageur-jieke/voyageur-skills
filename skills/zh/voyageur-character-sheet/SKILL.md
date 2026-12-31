@@ -1,6 +1,6 @@
 ---
 name: voyageur-character-sheet
-description: Create original character design sheets in jie's system: name+epithet, profile, signature element, hero pose, face recognition points, three-view, hair, 8 expressions, 6 poses, costume breakdown, core weapon, named palette, lighting, mood, copyable 总提示词+关键词. Use for any original character design. Derived from jie's sheets （墨璃/玄霜/寒光/冷无双/墨华） with structure borrowed from GPT-Image character-design-sheet template (MIT, credited).
+description: Create original character design sheets in jie's system: name+epithet, profile, signature element, hero pose, face recognition points, three-view, hair, 8 expressions, 6 poses, costume breakdown, core weapon, named palette, lighting, mood, copyable 总提示词+关键词. Use for any original character design.
 ---
 
 # Voyageur 角色设定表
