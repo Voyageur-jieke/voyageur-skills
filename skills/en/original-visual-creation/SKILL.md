@@ -71,3 +71,8 @@ Before creating, pick a style with voyageur-style-atlas; label finished work wit
 
 ## Standalone HD image per section (2026-12-31)
 Every section of a design sheet also gets its own standalone HD image (see the HD image rules in voyageur-weapon-poster); the whole sheet is the overview. Cell-by-cell QA: weapon count, identity anchors, makeup/hairstyling and costume, text; corrections must be redrawn and integrated, never pasted on. Only the user-confirmed finals enter your visual library; intermediate drafts and reference images are not ingested.
+
+## Adopted practice (2026-12-31)
+- Character + scene double lock and anti-slideshow action rules live in voyageur-video-director. Core line: anchors come only from the original locked design, never chained from approved frames.
+- Small edits are delivered in three columns: specified change / incidental fix / reminder only, with "none" written for empty columns. A neighbor made false by this change counts as part of the specified change; a neighbor that was already wrong is reminder only. An incidental fix must pass three tests (leaving it would break this delivery, it can be verified at a glance, it can be reverted alone) or it drops to reminder. In image edits, drift that looks better still counts as overreach and goes to reminder for the user to decide.
+- Before reporting completion, verify the final deliverable, not the source, and check that what should not have happened did not. Report counts with denominators (should check / checked / not checked, separately). Before reporting "none", run a positive control. State what was not verified in the same breath as the conclusion. Old verification expires when the environment changes or a night passes; re-read before reporting done again.
