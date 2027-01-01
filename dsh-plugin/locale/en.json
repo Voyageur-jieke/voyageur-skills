@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Voyageur creative skills",
+    "description": "Bundles the Voyageur Skills repository as DSH skills: nine creative and development skills (original visual creation, character sheets, multi-camera scene sheets, weapon posters, prompt workshop, video director, card forge, style atlas, dev spec) plus a searchable library skill voyageur-prompt-library with 73 bilingual prompt cards. Chinese skills load by default; set language to en in config to switch to English (reload the plugin to apply). Everything is bundled offline and nothing is sent over the network."
+  }
+}

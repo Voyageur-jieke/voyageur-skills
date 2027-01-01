@@ -1,0 +1,48 @@
+{
+  "name": "dsh-voyageur-skills",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Voyageur Skills repository as DSH runtime skills (zh/en) plus a built-in library of 73 bilingual prompt cards.",
+  "license": "MIT",
+  "type": "module",
+  "icon": "icon.svg",
+  "homepage": "https://github.com/Voyageur-jieke/voyageur-skills/tree/main/dsh-plugin#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Voyageur-jieke/voyageur-skills.git",
+    "directory": "dsh-plugin"
+  },
+  "bugs": {
+    "url": "https://github.com/Voyageur-jieke/voyageur-skills/issues"
+  },
+  "exports": {
+    ".": "./index.js",
+    "./package.json": "./package.json",
+    "./locale/*.json": "./locale/*.json",
+    "./icon": "./icon.svg"
+  },
+  "files": [
+    "index.js",
+    "cordis.patch.yml",
+    "icon.svg",
+    "locale",
+    "content",
+    "scripts",
+    "snapshot.json",
+    "README.md",
+    "LICENSE",
+    "说明书.md"
+  ],
+  "scripts": {
+    "smoke": "node scripts/smoke-test.mjs",
+    "sync": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-content.ps1"
+  },
+  "engines": {
+    "dsh": "^0.4.0-rc.2"
+  },
+  "dsh": {
+    "bundle": {
+      "patch": "./cordis.patch.yml"
+    }
+  }
+}
