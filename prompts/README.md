@@ -16,6 +16,7 @@ Author: Voyageur·A Jie. Bilingual prompts (English + Chinese in one file). / �
 - app-web/ 应用与网页
 - youtube/ 视频封面
 - others/ 其他
+- video/ 视频
 
 ## Card format / 卡片格式
 English block first (prompt + negative together, one copy), then Chinese block (prompt + negative together, one copy). Never interleave EN/CN.
