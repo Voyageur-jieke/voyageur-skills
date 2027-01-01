@@ -56,14 +56,14 @@ Install for other agents: copy a skill folder (`skills/zh/<skill>` or `skills/en
 
 **用户**：仓库更新后，在 DSH 的插件管理器 / 插件市场里更新本插件并重新启用（或重启 DSH）即可加载新内容。手工使用时直接重新复制技能目录即可。
 
-**维护者**：先改工程正本里的 `skill-source/` 下的 `skills/`、`prompts/`、`references/`（公开仓库根目录的同名目录是上游镜像；不要手改 `dsh-plugin/content/`），然后在 `dsh-plugin/` 里运行：
+**维护者**：原创技能/提示词/参考库内容由 Voyageur 用 Muse 在公开仓库（`Voyageur-jieke/voyageur-skills`）根目录的 `skills/`、`prompts/`、`references/` 维护，那里是创作正本；插件私有正本仓库里的 `skill-source/` 只是公开根的下游打包镜像，不是原创内容编辑入口。插件更新时，先把公开仓库最新 `main` 的上述根内容（连同 `README.md`、`LICENSE`）完整刷新到私人正本的 `skill-source/`，再在 `dsh-plugin/` 里运行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-content.ps1
 node scripts/smoke-test.mjs
 ```
 
-`sync-content.ps1` 会自动识别与 `dsh-plugin/` 同级的 `skill-source/`；没有这个目录时（公开仓库布局）使用上级仓库根目录。脚本只写入 `dsh-plugin/content/` 和 `dsh-plugin/snapshot.json`，不会触碰仓库根目录的其他内容，也不会删除 `dsh-plugin/` 里的插件代码。
+`sync-content.ps1` 会自动识别与 `dsh-plugin/` 同级的 `skill-source/`；没有这个目录时（公开仓库布局）使用上级仓库根目录。脚本只写入 `dsh-plugin/content/` 和 `dsh-plugin/snapshot.json`，不会触碰仓库根目录的其他内容，也不会删除 `dsh-plugin/` 里的插件代码。不要手改 `dsh-plugin/content/`；公开镜像里的 `dsh-plugin/` 由私人正本仓库的 Actions 同步，不要直接手改。完整流程、版本号与文档更新要求见随包附带的 `说明书.md`（根 `说明书.md` 自动注入）第 ③ 节与第 ⑦ 节交接区。
 
 ## 自行测试
 
