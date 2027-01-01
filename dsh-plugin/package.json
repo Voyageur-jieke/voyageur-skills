@@ -1,6 +1,6 @@
 {
   "name": "dsh-voyageur-skills",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "private": true,
   "description": "Voyageur Skills repository as DSH runtime skills (zh/en) plus a built-in library of 73 bilingual prompt cards.",
   "license": "MIT",

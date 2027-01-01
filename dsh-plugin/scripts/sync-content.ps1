@@ -5,10 +5,14 @@
 .DESCRIPTION
   Only writes inside this plugin folder: content/ and snapshot.json.
   It never modifies the repository root or anything outside the plugin folder.
+  When -RepoRoot is omitted it first looks for a sibling skill-source/ folder
+  (private engineering repo layout), then falls back to the parent folder
+  (public repo layout, where skills/ prompts/ references/ live at repo root).
 
 .EXAMPLE
   From the dsh-plugin folder:
     pwsh -NoProfile -File scripts/sync-content.ps1
+    pwsh -NoProfile -File scripts/sync-content.ps1 -RepoRoot ..\skill-source
     pwsh -NoProfile -File scripts/sync-content.ps1 -RepoRoot C:\path\to\voyageur-skills
 #>
 param(
@@ -18,7 +22,12 @@ $ErrorActionPreference = 'Stop'
 
 $PluginDir = Split-Path -Parent $PSScriptRoot
 if (-not $RepoRoot) {
-    $RepoRoot = Split-Path -Parent $PluginDir
+    $siblingSource = Join-Path (Split-Path -Parent $PluginDir) 'skill-source'
+    if (Test-Path -LiteralPath (Join-Path $siblingSource 'skills')) {
+        $RepoRoot = $siblingSource
+    } else {
+        $RepoRoot = Split-Path -Parent $PluginDir
+    }
 }
 $RepoRoot = [System.IO.Path]::GetFullPath($RepoRoot)
 $PluginDir = [System.IO.Path]::GetFullPath($PluginDir)

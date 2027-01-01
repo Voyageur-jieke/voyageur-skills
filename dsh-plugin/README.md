@@ -56,14 +56,14 @@ Install for other agents: copy a skill folder (`skills/zh/<skill>` or `skills/en
 
 **用户**：仓库更新后，在 DSH 的插件管理器 / 插件市场里更新本插件并重新启用（或重启 DSH）即可加载新内容。手工使用时直接重新复制技能目录即可。
 
-**维护者**：先改仓库根目录的 `skills/`、`prompts/`、`references/`（不要手改 `dsh-plugin/content/`），然后在 `dsh-plugin/` 里运行：
+**维护者**：先改工程正本里的 `skill-source/` 下的 `skills/`、`prompts/`、`references/`（公开仓库根目录的同名目录是上游镜像；不要手改 `dsh-plugin/content/`），然后在 `dsh-plugin/` 里运行：
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-content.ps1
 node scripts/smoke-test.mjs
 ```
 
-`sync-content.ps1` 只写入 `dsh-plugin/content/` 和 `dsh-plugin/snapshot.json`，不会触碰仓库根目录的其他内容，也不会删除 `dsh-plugin/` 里的插件代码。
+`sync-content.ps1` 会自动识别与 `dsh-plugin/` 同级的 `skill-source/`；没有这个目录时（公开仓库布局）使用上级仓库根目录。脚本只写入 `dsh-plugin/content/` 和 `dsh-plugin/snapshot.json`，不会触碰仓库根目录的其他内容，也不会删除 `dsh-plugin/` 里的插件代码。
 
 ## 自行测试
 
