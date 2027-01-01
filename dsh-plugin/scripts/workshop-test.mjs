@@ -57,6 +57,8 @@ try {
   assert.ok(expandSystem.includes('骨架扩写'))
   assert.ok(expandSystem.includes('"optimized"'))
   assert.ok(expandSystem.includes('AI 默认补全项'))
+  assert.ok(expandSystem.includes('"options"'), 'schema must describe structured question options')
+  assert.ok(expandSystem.includes('用户已确认的回答'), 'schema must explain how confirmed answers are used')
   const organizeSystem = buildOptimizerSystem({
     skillEntry: character, skill: character.name, referenceCards: [], language: 'zh', mode: 'organize', threshold: 20,
   })
@@ -85,6 +87,32 @@ try {
   assert.equal(fallback.optimized, '这不是 JSON')
   assert.equal(fallback.parseFallback, true)
   assert.equal(fallback.anchors[0], '原文')
+  // v0.2.1: questions are structured objects with clickable options. Legacy
+  // string questions remain supported and are normalized to the same shape.
+  const structured = parseOptimizerOutput(JSON.stringify({
+    optimized: '竖幅全身、不单独列出负面提示词',
+    anchors: ['动漫女性角色'],
+    defaults: [],
+    questions: [
+      { question: '是否需要单独列出负面提示词？', options: ['不单独列出', '单独列出'] },
+      { question: '画面比例是竖幅还是横幅？', options: ['竖幅', '横幅', '方形'] },
+      { question: '构图是半身还是全身？', options: [] },
+      { question: '画面比例是竖幅还是横幅？', options: ['重复问题应被去重'] },
+      { text: '兼容 text 字段', choices: [{ label: '选项 A' }, { value: '选项 B' }, '选项 A'] },
+      { question: '' },
+    ],
+  }), '原文')
+  assert.equal(structured.parseFallback, false)
+  assert.deepEqual(structured.questions, [
+    { question: '是否需要单独列出负面提示词？', options: ['不单独列出', '单独列出'] },
+    { question: '画面比例是竖幅还是横幅？', options: ['竖幅', '横幅', '方形'] },
+    { question: '构图是半身还是全身？', options: [] },
+    { question: '兼容 text 字段', options: ['选项 A', '选项 B'] },
+  ])
+  const legacyQuestions = parseOptimizerOutput('{"optimized":"结果","questions":["只有一个旧式字符串问题"]}', '原文')
+  assert.deepEqual(legacyQuestions.questions, [{ question: '只有一个旧式字符串问题', options: [] }])
+  const badQuestions = parseOptimizerOutput('{"optimized":"结果","questions":"not-an-array"}', '原文')
+  assert.deepEqual(badQuestions.questions, [])
 
   // Store: corrupt stats keys are discarded, CRUD persists, mutations are serialized.
   assert.equal(resolveStorageDir({ storageDir: path.join(tempRoot, 'custom') }), path.resolve(tempRoot, 'custom'))
@@ -135,11 +163,42 @@ try {
   // short input uses expand mode and records usage/duration statistics.
   let captured = null
   const fakeMessages = []
+  const optimizeCalls = []
   const fakeLlm = {
     async listProviders() { return [{ id: 'fake-provider' }] },
     async listModels() { return [{ id: 'fake-model' }] },
     async *stream(request) {
       captured = request
+      optimizeCalls.push(request)
+      const userText = request.messages && request.messages[0] && request.messages[0].content && request.messages[0].content[0] ? request.messages[0].content[0].text || '' : ''
+      if (userText.includes('请生成需要确认的问题') && !userText.includes('用户已确认的回答')) {
+        yield { type: 'text-delta', text: JSON.stringify({
+          optimized: '动漫女性角色，待确认画面比例与负面提示词。',
+          anchors: ['动漫女性角色'],
+          defaults: [{ item: '画风', value: '国漫' }],
+          questions: [
+            { question: '画面比例是竖幅还是横幅？', options: ['竖幅', '横幅'] },
+            { question: '是否需要单独列出负面提示词？', options: ['不单独列出', '单独列出'] },
+          ],
+        }) }
+        yield { type: 'usage', usage: { inputTokens: 100, outputTokens: 50, totalTokens: 150 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+        return
+      }
+      if (userText.includes('用户已确认的回答')) {
+        yield { type: 'text-delta', text: JSON.stringify({
+          optimized: '竖幅全身，动漫女性角色，不单独列出负面提示词，画面干净无水印。',
+          anchors: ['动漫女性角色', '画面比例：竖幅', '是否单独列出负面提示词：不单独列出'],
+          defaults: [{ item: '构图', value: '全身' }],
+          questions: [
+            { question: '画面比例是竖幅还是横幅？', options: ['竖幅', '横幅'] },
+            { question: '构图只需要半身还是全身？', options: ['半身', '全身'] },
+          ],
+        }) }
+        yield { type: 'usage', usage: { inputTokens: 150, outputTokens: 55, totalTokens: 205 } }
+        yield { type: 'finish', reason: { kind: 'stop' } }
+        return
+      }
       yield { type: 'text-delta', text: JSON.stringify({
         optimized: '【原意】动漫女性角色\n【默认补全】国漫风格、三视图',
         anchors: ['动漫女性角色'],
@@ -203,6 +262,50 @@ try {
   assert.equal(longResult.mode, 'organize')
   assert.equal(captured.system.includes('骨架扩写'), false)
   assert.equal(captured.system.includes('用户输入较长或已有明确约束'), true)
+
+  // v0.2.1: questions carry clickable options and answers guide a fresh generation.
+  const beforeAnswers = (await workshop.getStats()).optimizations
+  const questionResult = await workshop.optimize({ text: '请生成需要确认的问题：一个动漫女性角色', skill: 'voyageur-character-sheet' })
+  assert.equal(questionResult.ok, true)
+  assert.deepEqual(questionResult.questions, [
+    { question: '画面比例是竖幅还是横幅？', options: ['竖幅', '横幅'] },
+    { question: '是否需要单独列出负面提示词？', options: ['不单独列出', '单独列出'] },
+  ])
+  assert.deepEqual(questionResult.answers, [])
+  const answeredResult = await workshop.optimize({
+    text: questionResult.original,
+    skill: 'voyageur-character-sheet',
+    answers: [
+      { question: '画面比例是竖幅还是横幅？', answer: '竖幅' },
+      { question: '是否需要单独列出负面提示词？', answer: '不单独列出' },
+      { question: '画面比例是竖幅还是横幅？', answer: '竖幅' },
+      { question: '空回答应被忽略', answer: '   ' },
+    ],
+  })
+  const answeredUserText = captured.messages[0].content[0].text
+  assert.ok(answeredUserText.includes('用户已确认的回答'), 'answers must be sent as binding constraints')
+  assert.ok(answeredUserText.includes('Q：画面比例是竖幅还是横幅？\nA：竖幅'))
+  assert.ok(answeredUserText.includes('Q：是否需要单独列出负面提示词？\nA：不单独列出'))
+  assert.equal(answeredResult.ok, true)
+  assert.ok(answeredResult.optimized.includes('竖幅全身'))
+  assert.ok(answeredResult.optimized.includes('不单独列出负面提示词'))
+  assert.deepEqual(answeredResult.answers, [
+    { question: '画面比例是竖幅还是横幅？', answer: '竖幅' },
+    { question: '是否需要单独列出负面提示词？', answer: '不单独列出' },
+  ])
+  assert.deepEqual(answeredResult.questions, [
+    { question: '构图只需要半身还是全身？', options: ['半身', '全身'] },
+  ], 'already answered questions must not be repeated in the result')
+  assert.equal(answeredResult.defaults[0].value, '全身')
+  assert.equal((await workshop.getStats()).optimizations, beforeAnswers + 2)
+  await assert.rejects(
+    () => workshop.optimize({ text: '武器', answers: 'not-an-array' }),
+    (error) => error.status === 400 && /answers/.test(error.message),
+  )
+  await assert.rejects(
+    () => workshop.optimize({ text: '武器', answers: [{ question: '问题', answer: 'x'.repeat(2001) }] }),
+    (error) => error.status === 400 && /2000/.test(error.message),
+  )
 
   const clarifying = await workshop.optimize({ text: '优化一下' })
   assert.equal(clarifying.needsClarification, true)
@@ -278,6 +381,17 @@ try {
   const used = await call('POST', '/template-use', {})
   assert.equal(used.status, 200)
   assert.equal((await call('GET', '/stats')).json.stats.templateUses, 1)
+  const viaAnswers = await call('POST', '/optimize', {
+    text: '请生成需要确认的问题：一个动漫女性角色',
+    skill: 'voyageur-character-sheet',
+    answers: [{ question: '画面比例是竖幅还是横幅？', answer: '竖幅' }],
+  })
+  assert.equal(viaAnswers.status, 200)
+  assert.deepEqual(viaAnswers.json.answers, [{ question: '画面比例是竖幅还是横幅？', answer: '竖幅' }])
+  assert.deepEqual(viaAnswers.json.questions, [
+    { question: '构图只需要半身还是全身？', options: ['半身', '全身'] },
+  ])
+  assert.equal((await call('POST', '/optimize', { text: '武器', answers: { question: 'q', answer: 'a' } })).status, 400)
   assert.equal((await call('POST', '/optimize', '{bad json')).status, 400)
   assert.equal((await call('GET', '/missing')).status, 404)
 

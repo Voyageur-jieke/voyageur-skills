@@ -55,7 +55,7 @@
 
 ## 提交前自测
 
-在 `dsh-plugin/` 目录下运行（适用于 v0.2.0）：
+在 `dsh-plugin/` 目录下运行（适用于 v0.2.1）：
 
 ```powershell
 node --check index.js

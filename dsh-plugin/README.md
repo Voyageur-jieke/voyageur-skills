@@ -4,7 +4,7 @@
 
 <p align="center">
   <a href="https://www.deepseek.com/"><img alt="DSH" src="https://img.shields.io/badge/DSH-%5E0.4.0--rc.2-2F4A6B?style=flat-square" /></a>
-  <img alt="Version" src="https://img.shields.io/badge/version-0.2.0-D79A45?style=flat-square" />
+  <img alt="Version" src="https://img.shields.io/badge/version-0.2.1-D79A45?style=flat-square" />
   <img alt="Skills" src="https://img.shields.io/badge/skills-10-1E7F7A?style=flat-square" />
   <img alt="Prompt cards" src="https://img.shields.io/badge/prompt_cards-73-1E7F7A?style=flat-square" />
   <img alt="License" src="https://img.shields.io/badge/license-MIT-2F4A6B?style=flat-square" />
@@ -15,11 +15,11 @@
   <a href="#界面预览"><img alt="功能预览" src="https://img.shields.io/badge/功能预览-界面示意-1E7F7A?style=flat-square" /></a>
   <a href="#快速开始"><img alt="快速开始" src="https://img.shields.io/badge/快速开始-使用方法-2F4A6B?style=flat-square" /></a>
   <a href="说明书.md"><img alt="开发文档" src="https://img.shields.io/badge/开发文档-说明书-2F4A6B?style=flat-square" /></a>
-  <a href="#开发与交接"><img alt="更新日志" src="https://img.shields.io/badge/更新日志-v0.2.0-1E7F7A?style=flat-square" /></a>
+  <a href="#开发与交接"><img alt="更新日志" src="https://img.shields.io/badge/更新日志-v0.2.1-1E7F7A?style=flat-square" /></a>
 </p>
 
 > [!NOTE]
-> 这是 **DeepSeek Harness（DSH）** 插件 `dsh-voyageur-skills` v0.2.0。安装后提供 9 个 Voyageur 创作技能、一个 73 张双语提示词卡的检索技能，以及可视化交互层「Voyageur 提示词工坊」。纯离线、零运行时依赖。
+> 这是 **DeepSeek Harness（DSH）** 插件 `dsh-voyageur-skills` v0.2.1。安装后提供 9 个 Voyageur 创作技能、一个 73 张双语提示词卡的检索技能，以及可视化交互层「Voyageur 提示词工坊」。纯离线、零运行时依赖。
 
 ## [INTRO] 简介
 
@@ -42,6 +42,7 @@
 | 短句骨架扩写 | 默认 20 字符以内的输入走扩写模式：保留原文锚点，把风格、配色、构图、镜头等模型补全项单独标注为「AI 默认补全」 |
 | 长草稿整理 | 超过阈值的输入只整理结构、补全输出格式与验收标准，不改变原意，不新增设定 |
 | 预览与回填 | 原文 / 优化结果对比卡片；`替换`、`追加`、`重新生成`、`复制`、`撤销`。模型失败或输出异常时原文不受影响 |
+| 可确认的澄清项 | 「仍需确认」不再是纯文字：每条问题提供可点击选项和自定义回答输入框；填好后点「按回答重新生成」，把回答作为硬性约束重写，已确认的问题不再重复询问 |
 | 视频时间轴 | 遇到视频意图或「10 秒 / 30 秒」等时长时按 `voyageur-video-director` 现有规则输出带时间轴的分镜提示词，不另写规则 |
 | 内置模板库 | 来自 9 个 Skill 入口 + 73 张双语提示词卡，共 82 条；支持搜索和分类筛选，点击注入输入框 |
 | 我的模板 | 把当前草稿保存成模板；支持新增、编辑、复制、删除；保存到 DSH 主机端插件数据目录 |
@@ -76,7 +77,7 @@ Client 显示对比卡片 → 你决定替换 / 追加 / 重试 / 复制 / 撤�
 ```
 
 - **不会自动发送或替你提交**：所有替换/追加都需要你点按钮，发送仍由你完成。
-- **不确定性会显式提示**：路由不明确时显示 Skill 选择卡片；模型补充的设定列入「AI 默认补全」；结果里的待确认问题会在卡片中以文字显示。
+- **不确定性会显式提示**：路由不明确时显示 Skill 选择卡片；模型补充的设定列入「AI 默认补全」；结果里的待确认问题提供可点击选项或自定义输入，并可「按回答重新生成」。
 
 ## [PREVIEW] 界面预览
 
@@ -184,7 +185,7 @@ config:
 
 图 4 的完整上下文洞察仪表盘由你已安装的 `dsh-context` 提供。本插件只保留一个打开 `dsh-context` 的入口，不重复实现 Token、全局工具调用等复杂统计。若未安装 `dsh-context`，入口会提示先安装。
 
-> 当前 DSH Web 契约没有公开、稳定的「发送前拦截并改写」入口，因此 v0.2.0 采用**显式按钮优化 → 预览 → 手动替换/追加 → 手动发送**。原生发送前自动改写和原生提问卡片没有接入；优化器返回的待确认问题以结果卡片文本呈现。后续 DSH 若提供公开稳定入口，可在不改变现有手动流程的前提下接入。
+> 当前 DSH Web 契约没有公开、稳定的「发送前拦截并改写」入口，因此 v0.2.1 沿用**显式按钮优化 → 预览 → 手动替换/追加 → 手动发送**。原生发送前自动改写和原生提问卡片没有接入；优化器返回的待确认问题在结果卡片中变成可选择的选项或自由输入，并支持按回答重新生成。后续 DSH 若提供公开稳定入口，可在不改变现有手动流程的前提下接入。
 
 ## [SKILLS] 包含的技能
 
@@ -234,6 +235,13 @@ config:
 - 发布：推送私人仓库 `main`，在 GitHub Actions 手动运行 `同步 dsh-plugin 到公开仓库`（`.github/workflows/sync-public.yml`），再核验公开镜像。不要手动把改动的 `dsh-plugin/` 推到公开仓库。
 
 ## 更新日志
+
+### v0.2.1（2027-01-02）
+
+- 修复「仍需确认」只能看不能答的问题：预览里的每条问题现在都有可点击选项，也可以填写自己的回答。
+- 新增「按回答重新生成」：把你的选择/输入作为硬性约束交给优化模型；回答过的内容不再重复询问，新结果仍先进入预览，不会自动替换或发送。
+- 兼容旧版字符串问题输出；模型没给出选项时仍可填写自由回答。
+- 原 9 个技能、73 张提示词卡、82 条内置模板与内容快照不变。
 
 ### v0.2.0（2027-01-02）
 

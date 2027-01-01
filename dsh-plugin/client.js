@@ -158,6 +158,7 @@ window.__ModuleLoader__.load({
         templateName: options.templateName || '',
         templateContent: options.templateContent || '',
         templateId: options.templateId || '',
+        answers: Array.isArray(options.answers) ? options.answers : [],
       }
       store.set({
         busy: true,
@@ -169,7 +170,7 @@ window.__ModuleLoader__.load({
       try {
         const data = await api('/optimize', {
           method: 'POST',
-          body: { text: request.text, skill: request.skill, templateName: request.templateName, templateContent: request.templateContent },
+          body: { text: request.text, skill: request.skill, templateName: request.templateName, templateContent: request.templateContent, answers: request.answers },
         })
         if (request.templateId) recordTemplateUse(request.templateId)
         if (data.needsClarification) {
@@ -276,6 +277,17 @@ window.__ModuleLoader__.load({
     .vw-default{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.55}
     .vw-default-key{flex:0 0 auto;color:var(--dsw-alias-label-secondary,#6b7280)}
     .vw-question{border-left:3px solid var(--dsw-alias-state-warn-primary,#d97706);padding:8px 10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 8%,transparent);border-radius:7px;font-size:12.5px;line-height:1.6;margin-top:8px}
+    .vw-question-list{display:flex;flex-direction:column;gap:8px}
+    .vw-question-card{display:flex;flex-direction:column;gap:8px;padding:10px 11px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 32%,var(--dsw-alias-border-l1,transparent));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 6%,transparent)}
+    .vw-question-text{font-size:12.5px;font-weight:600;line-height:1.6;word-break:break-word}
+    .vw-choice-row{display:flex;flex-wrap:wrap;gap:6px}
+    .vw-choice{display:inline-flex;align-items:center;min-height:27px;padding:4px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(148,163,184,.45));border-radius:999px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,#111827);font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer}
+    .vw-choice:hover{border-color:var(--dsw-alias-brand-primary,#2563eb)}
+    .vw-choice:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:1px}
+    .vw-choice:disabled{opacity:.5;cursor:default}
+    .vw-choice-active{border-color:var(--dsw-alias-brand-primary,#2563eb);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 14%,var(--dsw-alias-bg-layer-1,#fff));color:var(--dsw-alias-brand-primary,#2563eb);font-weight:650}
+    .vw-question-input{height:32px;padding:0 10px;font-size:12.5px}
+    .vw-answer-summary{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary,#6b7280);margin-top:5px;word-break:break-word}
     .vw-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
     .vw-option{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:11px 12px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.3));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,#111827);font:inherit;cursor:pointer}
     .vw-option:hover{border-color:var(--dsw-alias-brand-primary,#2563eb);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 7%,transparent)}
@@ -588,17 +600,38 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function ResultDialog({ result, busy, draft, onClose, onReplace, onAppend, onRetry, onCopy }) {
+    function ResultDialog({ result, busy, draft, onClose, onReplace, onAppend, onRetry, onCopy, onRegenerate }) {
+      const [responses, setResponses] = useState({})
+      useEffect(() => { setResponses({}) }, [result])
       const modeLabel = result.mode === 'expand' ? '短句骨架扩写' : '结构整理'
       const skillTitle = result.skill && (result.skill.title || result.skill.name) || result.skill && result.skill.name || '通用'
       const totalTokens = result.usage ? (result.usage.totalTokens || ((result.usage.inputTokens || 0) + (result.usage.outputTokens || 0))) : 0
       const modelText = result.provider && result.model ? `${result.provider} / ${result.model}` : ''
+      const questions = (Array.isArray(result.questions) ? result.questions : []).map((item) => {
+        if (typeof item === 'string') return { question: item, options: [] }
+        const question = item && typeof item.question === 'string' ? item.question : ''
+        const rawOptions = item && Array.isArray(item.options) ? item.options : []
+        const options = rawOptions.map((option) => {
+          if (typeof option === 'string') return option
+          if (option && typeof option === 'object') return option.label || option.value || option.text || ''
+          return ''
+        }).map((option) => String(option).trim()).filter(Boolean)
+        return { question, options }
+      }).filter((item) => item.question)
+      const answerPayload = questions.map((item, index) => ({
+        question: item.question,
+        answer: String(responses[index] || '').trim(),
+      })).filter((item) => item.answer)
+      const answerCount = answerPayload.length
+      const previousAnswers = Array.isArray(result.answers) ? result.answers : []
+      const setResponse = (index, value) => setResponses((previous) => ({ ...previous, [index]: value }))
       return h(Modal, {
         title: [h('span', { key: 't' }, '提示词优化结果'), h('span', { key: 's', className: 'vw-badge' }, result.skill && result.skill.title ? result.skill.title : skillTitle)],
         subtitle: `${modeLabel} · ${modelText}${modelText ? ' · ' : ''}${formatDuration(result.durationMs)}${totalTokens ? ` · ${formatNumber(totalTokens)} tokens` : ''}`,
         onClose: busy ? null : onClose, busy,
         footer: [
-          h('button', { key: 'replace', type: 'button', className: 'vw-btn vw-btn-primary', onClick: onReplace, disabled: busy }, '替换输入框'),
+          questions.length > 0 ? h('button', { key: 'regenerate', type: 'button', className: `vw-btn${answerCount > 0 ? ' vw-btn-primary' : ''}`, onClick: () => onRegenerate(answerPayload), disabled: busy || answerCount === 0, title: answerCount === 0 ? '请先选择一个选项或输入回答' : '把已填写的回答作为硬性约束重新生成' }, busy ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 12, height: 12 } }), '正在重新生成…'] : answerCount > 0 ? `按回答重新生成（${answerCount}）` : '按回答重新生成') : null,
+          h('button', { key: 'replace', type: 'button', className: `vw-btn${answerCount === 0 ? ' vw-btn-primary' : ''}`, onClick: onReplace, disabled: busy }, '替换输入框'),
           h('button', { key: 'append', type: 'button', className: 'vw-btn', onClick: onAppend, disabled: busy }, '追加到末尾'),
           h('button', { key: 'retry', type: 'button', className: 'vw-btn', onClick: onRetry, disabled: busy }, busy ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 12, height: 12 } }), '重新生成中…'] : '重新生成'),
           h('button', { key: 'copy', type: 'button', className: 'vw-btn', onClick: onCopy, disabled: busy }, '复制'),
@@ -622,9 +655,31 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'vw-block-title' }, 'AI 默认补全项（可替换，不代表你的原意）'),
                 h('div', { className: 'vw-defaults' }, result.defaults.map((item, index) => h('div', { key: index, className: 'vw-default' },
                   h('span', { className: 'vw-default-key' }, `${item.item || '补全'}：`), h('span', null, item.value))))) : null,
-              result.questions && result.questions.length > 0 ? h('div', null,
-                h('div', { className: 'vw-block-title' }, '仍需确认'),
-                result.questions.map((item, index) => h('div', { key: index, className: 'vw-question' }, item))) : null))),
+              previousAnswers.length > 0 ? h('div', null,
+                h('div', { className: 'vw-block-title' }, '本次已纳入的回答'),
+                previousAnswers.map((item, index) => h('div', { key: index, className: 'vw-answer-summary' }, `${item.question} → ${item.answer}`))) : null,
+              questions.length > 0 ? h('div', null,
+                h('div', { className: 'vw-block-title' }, `仍需确认（${questions.length}）`),
+                h('div', { className: 'vw-question-list' }, questions.map((item, index) => h('div', { key: index, className: 'vw-question-card' },
+                  h('div', { className: 'vw-question-text' }, item.question),
+                  item.options.length > 0 ? h('div', { className: 'vw-choice-row' }, item.options.map((option, optionIndex) => {
+                    const selected = responses[index] === option
+                    return h('button', {
+                      key: optionIndex, type: 'button', className: `vw-choice${selected ? ' vw-choice-active' : ''}`,
+                      'aria-pressed': selected, disabled: busy,
+                      onClick: () => setResponse(index, selected ? '' : option),
+                    }, option)
+                  })) : null,
+                  h('input', {
+                    type: 'text', className: 'vw-input vw-question-input', value: responses[index] || '',
+                    placeholder: item.options.length > 0 ? '或者输入你自己的回答…' : '输入你的回答…',
+                    disabled: busy, 'aria-label': `回答：${item.question}`,
+                    onChange: (event) => setResponse(index, event.target.value),
+                  })))),
+                h('div', { className: 'vw-small', style: { marginTop: 6 } }, answerCount > 0
+                  ? '选好或填好后，点下方「按回答重新生成」；新版结果仍会先显示在预览里，不会自动替换或发送。'
+                  : '直接点选项，或输入你自己的回答；只有点击「按回答重新生成」后才会把回答交给辅助模型。未回答的问题不会自动替你决定。')
+              ) : null))),
         h('div', { className: 'vw-footnote' }, '提示词规则来自所选 Voyageur 技能的原文；优化不会自动发送消息，点击「替换输入框」或「追加到末尾」后仍需你确认发送。替换后 9 秒内可撤销，恢复为优化前的草稿。')))
     }
 
@@ -680,6 +735,21 @@ window.__ModuleLoader__.load({
         if (!result || busy) return
         runOptimize({ ...result.request, sessionId, inputActions, keepResult: true })
       }
+      const regenerateWithAnswers = (answers) => {
+        if (!result || busy) return
+        const merged = []
+        for (const item of [...(result.request.answers || []), ...(Array.isArray(answers) ? answers : [])]) {
+          if (!item || typeof item.question !== 'string' || typeof item.answer !== 'string') continue
+          const question = item.question.trim()
+          const answer = item.answer.trim()
+          if (!question || !answer) continue
+          const existing = merged.findIndex((entry) => entry.question === question)
+          if (existing >= 0) merged[existing] = { question, answer }
+          else merged.push({ question, answer })
+        }
+        if (merged.length === 0) return
+        runOptimize({ ...result.request, answers: merged, sessionId, inputActions, keepResult: true })
+      }
       const copy = async () => {
         if (!result) return
         try { await copyText(result.optimized); showToast('success', '已复制优化结果') }
@@ -728,7 +798,7 @@ window.__ModuleLoader__.load({
           h('div', null,
             h('div', { className: 'vw-loading-title' }, activeRequest && activeRequest.skill && activeRequest.skill !== 'auto' ? `正在按 ${activeRequest.skill} 的规则生成…` : '正在判断适用技能并生成优化结果…'),
             h('div', { className: 'vw-loading-sub' }, '只读取你输入框中的草稿。完成前不会改动输入框，也不会自动发送消息。')))) : null,
-        result ? h(ResultDialog, { result, busy, draft, onClose: closeResult, onReplace: replace, onAppend: append, onRetry: retry, onCopy: copy }) : null,
+        result ? h(ResultDialog, { result, busy, draft, onClose: closeResult, onReplace: replace, onAppend: append, onRetry: retry, onCopy: copy, onRegenerate: regenerateWithAnswers }) : null,
         clarify ? h(ClarifyDialog, { clarify, busy, activeRequest, onPick: pickSkill, onClose: closeClarify }) : null,
         picker ? h(TemplatePicker, {
           picker, draft, onClose: closePicker, onInject: pickerInject, onOptimize: pickerOptimize, onSaveCurrent: pickerSave,
@@ -804,7 +874,7 @@ window.__ModuleLoader__.load({
               h('span', { className: 'vw-badge' }, `${skillsCount} 个技能入口`),
               h('span', { className: 'vw-badge' }, `${cardsCount} 张提示词卡`),
               h('span', { className: 'vw-badge vw-badge-muted' }, `内容快照 ${snapshotText}`),
-              h('span', { className: 'vw-badge vw-badge-muted' }, 'v0.2.0'))),
+              h('span', { className: 'vw-badge vw-badge-muted' }, 'v0.2.1'))),
           h('div', { className: 'vw-stats' },
             h('div', { className: 'vw-stat' }, h('div', { className: 'vw-stat-value' }, formatNumber(s.optimizations)), h('div', { className: 'vw-stat-label' }, '提示词优化次数')),
             h('div', { className: 'vw-stat' }, h('div', { className: 'vw-stat-value' }, formatNumber(s.templateUses)), h('div', { className: 'vw-stat-label' }, '模板使用次数')),

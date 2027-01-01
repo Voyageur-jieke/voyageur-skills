@@ -277,14 +277,17 @@ export function buildOptimizerSystem({ skillEntry, skill, referenceCards, langua
       lines.push('用户输入较长或已有明确约束。只整理结构、补全输出格式与验收标准，不改变原意，不新增角色设定、画面设定或需求；无法确定的信息放进 questions 或作为明确的待确认项，不要自行编造。')
     }
     lines.push('必须保留用户原文中的主体、动作、数量、时长、比例等硬性约束；视频类需求的总时长和分段时长必须严格符合用户要求及 Skill 规则。')
+    lines.push('只有在答案会明显影响生成结果、且无法从用户原文推断时才提问；最多 4 个，只问最关键的不确定项。每个问题尽量给出 2 到 4 个简短、互斥、可直接点选的选项；开放问题可给空数组，由用户自行输入。不要把纯风格偏好或低影响细节都变成问题，也不要用问题代替合理补全。')
+    lines.push('如果提供了【用户已确认的回答】，这些回答等同于用户原文中的硬性约束：必须据此改写 optimized 和 defaults，且已回答的问题不得再次出现在 questions 中。')
     lines.push('')
     lines.push('【输出格式】只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或 JSON 之外的字。字段如下：')
     lines.push('{')
     lines.push('  "optimized": "最终可直接使用的完整提示词（字符串）",')
     lines.push('  "anchors": ["从用户原文提取的原意或硬性约束，逐条列出"],')
     lines.push('  "defaults": [{"item": "补全项名称", "value": "AI 默认补全的具体值"}],')
-    lines.push('  "questions": ["仍然无法确定、需要用户补充的问题，没有则空数组"]')
+    lines.push('  "questions": [{"question": "仍然无法确定、需要用户确认的问题", "options": ["可直接点选的简短回答", "另一个互斥选项"]}]')
     lines.push('}')
+    lines.push('questions 没有问题时为空数组 []。每个问题必须是一个对象：question 是问题文本，options 是 2 到 4 个简短选项；确实无法给出选项的开放问题，options 用空数组。')
     lines.push('长草稿模式下 defaults 应为空数组，不得凭空添加设定。短句扩写模式下必须把补全的关键设定逐项放入 defaults。')
     lines.push('控制篇幅：optimized 只保留可直接使用的最终提示词，不要重复整篇 Skill 原文，不要输出冗长解释或多余空白，但仍需完整覆盖 Skill 要求的要点。')
   } else {
@@ -312,8 +315,11 @@ export function buildOptimizerSystem({ skillEntry, skill, referenceCards, langua
       lines.push('The input is long or already constrained. Only organise structure and add output format/acceptance criteria. Do not change the user intent or invent new character, scene or requirement details. List uncertain information as questions or explicit pending items.')
     }
     lines.push('Preserve the subject, action, count, duration, aspect ratio and every hard constraint in the original. For video, total and segment durations must strictly satisfy the request and the Skill rules.')
+    lines.push('Only ask a question when the answer materially changes the result and cannot be inferred from the user input. Ask at most 4 of the most important uncertainties. Prefer 2 to 4 short, mutually exclusive options that the user can click; use an empty array only for genuinely open questions. Do not turn every stylistic preference into a question and do not use questions instead of reasonable defaults.')
+    lines.push('User-confirmed answers are binding constraints supplied by the user: incorporate them into optimized and defaults, and never ask the same question again.')
     lines.push('')
-    lines.push('Return exactly one JSON object and nothing else (no code fences): {"optimized": string, "anchors": string[], "defaults": [{"item": string, "value": string}], "questions": string[]}.')
+    lines.push('Return exactly one JSON object and nothing else (no code fences): {"optimized": string, "anchors": string[], "defaults": [{"item": string, "value": string}], "questions": [{"question": string, "options": string[]}]}.')
+    lines.push('questions is [] when there is nothing to ask. Each question is an object with the question text and 2 to 4 short clickable options; use [] for options only when the answer truly must be free-form.')
     lines.push('In long-draft mode defaults must be empty. In short-expansion mode list every major default completion item in defaults.')
     lines.push('Keep the JSON compact: optimized must contain only the final usable prompt, without repeating the whole Skill text, long explanations or unnecessary whitespace, while still covering the required points.')
   }
@@ -389,6 +395,53 @@ function extractJsonArrayField(text, key) {
   return null
 }
 
+export function normalizeQuestions(items) {
+  if (!Array.isArray(items)) return []
+  const result = []
+  const seen = new Set()
+  for (const raw of items) {
+    let question = ''
+    let rawOptions = []
+    if (typeof raw === 'string') {
+      question = raw.trim()
+    } else if (raw && typeof raw === 'object') {
+      const candidate = raw.question !== undefined ? raw.question : raw.text !== undefined ? raw.text : raw.q
+      if (typeof candidate === 'string') question = candidate.trim()
+      rawOptions = Array.isArray(raw.options) ? raw.options : Array.isArray(raw.choices) ? raw.choices : []
+    }
+    if (!question || seen.has(question)) continue
+    seen.add(question)
+    const options = []
+    for (const option of rawOptions) {
+      const value = typeof option === 'string' ? option : option && typeof option === 'object' ? (option.label !== undefined ? option.label : option.value !== undefined ? option.value : option.text) : ''
+      if (typeof value !== 'string') continue
+      const trimmed = value.trim()
+      if (trimmed && trimmed !== question && !options.includes(trimmed)) options.push(trimmed)
+      if (options.length >= 6) break
+    }
+    result.push({ question, options })
+    if (result.length >= 8) break
+  }
+  return result
+}
+
+function normalizeAnswers(input) {
+  if (input === undefined || input === null) return []
+  if (!Array.isArray(input)) throw Object.assign(new Error('answers 必须是包含 question 和 answer 的数组'), { status: 400 })
+  const byQuestion = new Map()
+  for (const item of input) {
+    if (!item || typeof item !== 'object') continue
+    const question = typeof item.question === 'string' ? item.question.trim() : ''
+    const answer = typeof item.answer === 'string' ? item.answer.trim() : ''
+    if (!question || !answer) continue
+    if (question.length > 500) throw Object.assign(new Error('问题文本过长'), { status: 400 })
+    if (answer.length > 2000) throw Object.assign(new Error('单个回答最多 2000 字符'), { status: 400 })
+    byQuestion.set(question, answer)
+  }
+  if (byQuestion.size > 20) throw Object.assign(new Error('一次最多提交 20 条回答'), { status: 400 })
+  return [...byQuestion.entries()].map(([question, answer]) => ({ question, answer }))
+}
+
 export function parseOptimizerOutput(raw, original) {
   let text = String(raw || '').trim()
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
@@ -421,7 +474,7 @@ export function parseOptimizerOutput(raw, original) {
     }
   }
   const anchors = Array.isArray(parsed.anchors) ? parsed.anchors.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []
-  const questions = Array.isArray(parsed.questions) ? parsed.questions.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []
+  const questions = normalizeQuestions(parsed.questions)
   const defaults = Array.isArray(parsed.defaults) ? parsed.defaults.flatMap((item) => {
     if (typeof item === 'string' && item.trim()) return [{ item: '', value: item.trim() }]
     if (item && typeof item === 'object' && typeof item.value === 'string' && item.value.trim()) {
@@ -706,6 +759,7 @@ export function createWorkshop(options) {
     const original = typeof body.text === 'string' ? body.text.trim() : ''
     if (!original) throw Object.assign(new Error('请先输入提示词'), { status: 400 })
     if (original.length > 12000) throw Object.assign(new Error('输入内容过长（最多 12000 字符）'), { status: 400 })
+    const answers = normalizeAnswers(body.answers)
     const match = matchSkill(original, body.skill)
     if (match.needsClarification) {
       const payload = clarificationPayload()
@@ -719,11 +773,15 @@ export function createWorkshop(options) {
     const system = buildOptimizerSystem({ skillEntry, skill, referenceCards, language, mode, threshold })
     const templateLabel = typeof body.templateName === 'string' && body.templateName.trim() ? body.templateName.trim() : ''
     const templateContent = typeof body.templateContent === 'string' ? body.templateContent : ''
+    const answerBlock = answers.length > 0
+      ? `${language === 'en' ? 'User-confirmed answers (binding, already decided, must be reflected in optimized and not asked again)' : '用户已确认的回答（硬性约束，已确定，必须写入 optimized，不得再次询问）'}：\n${answers.map((item) => `Q：${item.question}\nA：${item.answer}`).join('\n')}`
+      : ''
     const userText = [
       templateLabel ? `${language === 'en' ? 'Template name' : '模板名称'}：${templateLabel}` : '',
       language === 'en'
         ? `User draft (verbatim, hard constraints must be kept):\n${original}`
         : `用户原文（原样保留，硬性约束不得改动）：\n${original}`,
+      answerBlock,
       templateContent && templateContent.trim() && templateContent.trim() !== original
         ? `${language === 'en' ? 'Template body for reference' : '模板正文（参考）'}：\n${templateContent.trim()}`
         : '',
@@ -740,6 +798,8 @@ export function createWorkshop(options) {
     }
     const durationMs = Date.now() - started
     const parsed = parseOptimizerOutput(modelResult.text, original)
+    const answeredQuestions = new Set(answers.map((item) => item.question))
+    const questions = parsed.questions.filter((item) => !answeredQuestions.has(item.question))
     const usage = modelResult.usage || {}
     const inputTokens = Number(usage.inputTokens) || 0
     const outputTokens = Number(usage.outputTokens) || 0
@@ -753,7 +813,8 @@ export function createWorkshop(options) {
       optimized: parsed.optimized,
       anchors: parsed.anchors,
       defaults: parsed.defaults,
-      questions: parsed.questions,
+      questions,
+      answers,
       parseFallback: parsed.parseFallback,
       truncated: modelResult.finish === 'max-tokens',
       skill: { name: skill, title: info[language] || info.zh, titleZh: info.zh, titleEn: info.en },
