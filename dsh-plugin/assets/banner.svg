@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320" role="img" aria-label="Voyageur Skills · Voyageur 提示词工坊">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0B1728"/>
+      <stop offset="0.55" stop-color="#12283F"/>
+      <stop offset="1" stop-color="#0D3B3A"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#F4D58D"/>
+      <stop offset="1" stop-color="#D79A45"/>
+    </linearGradient>
+    <linearGradient id="quill" x1="0" y1="1" x2="1" y2="0">
+      <stop offset="0" stop-color="#1E7F7A"/>
+      <stop offset="1" stop-color="#9EE6D8"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="0.86" cy="0.22" r="0.62">
+      <stop offset="0" stop-color="#39B6A8" stop-opacity="0.35"/>
+      <stop offset="1" stop-color="#39B6A8" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect width="1200" height="320" rx="24" fill="url(#bg)"/>
+  <rect width="1200" height="320" rx="24" fill="url(#glow)"/>
+  <g opacity="0.18" stroke="#9EE6D8" stroke-width="1" fill="none">
+    <circle cx="930" cy="190" r="120"/>
+    <circle cx="930" cy="190" r="170"/>
+    <circle cx="930" cy="190" r="220"/>
+    <path d="M720 190H1200M930 30V320"/>
+  </g>
+  <g transform="translate(930 170) rotate(-32)">
+    <path d="M0 -118 C46 -72 58 2 12 82 L-16 82 C-46 8 -34 -72 0 -118Z" fill="url(#quill)"/>
+    <path d="M0 -118 C20 -70 22 10 0 82" fill="none" stroke="#0B1728" stroke-width="5" opacity="0.55"/>
+    <path d="M-52 -28 L70 -28 L70 22 L-52 22Z" fill="url(#gold)"/>
+    <path d="M-52 32 L22 32 L22 84 L-52 84Z" fill="#2F4A6B"/>
+    <path d="M-52 84 L68 84 L68 101 L-52 101Z" fill="url(#gold)"/>
+    <path d="M22 22 L58 47 L22 72Z" fill="#9EE6D8" opacity="0.85"/>
+  </g>
+  <g transform="translate(930 65)" fill="url(#gold)">
+    <path d="M0 -26 L8 -8 L26 0 L8 8 L0 26 L-8 8 L-26 0 L-8 -8Z"/>
+  </g>
+  <text x="72" y="106" font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-size="24" font-weight="600" letter-spacing="6" fill="#9EE6D8">VOYAGEUR SKILLS</text>
+  <text x="70" y="178" font-family="'Microsoft YaHei','Segoe UI',sans-serif" font-size="58" font-weight="800" fill="#FFFFFF">Voyageur 提示词工坊</text>
+  <text x="72" y="228" font-family="'Microsoft YaHei','Segoe UI',sans-serif" font-size="22" fill="#B9D7E3">把已有的技能与提示词卡，变成输入框里的一键优化、模板与回填</text>
+  <g font-family="'Segoe UI','Microsoft YaHei',sans-serif" font-size="17" font-weight="600">
+    <rect x="72" y="258" width="128" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.1" stroke="#D79A45" stroke-opacity="0.7"/>
+    <text x="136" y="281" text-anchor="middle" fill="#F4D58D">DSH Plugin</text>
+    <rect x="212" y="258" width="104" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.1" stroke="#9EE6D8" stroke-opacity="0.6"/>
+    <text x="264" y="281" text-anchor="middle" fill="#BEF2E8">v0.2.0</text>
+    <rect x="328" y="258" width="112" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.1" stroke="#9EE6D8" stroke-opacity="0.6"/>
+    <text x="384" y="281" text-anchor="middle" fill="#BEF2E8">10 Skills</text>
+    <rect x="452" y="258" width="154" height="34" rx="17" fill="#FFFFFF" fill-opacity="0.1" stroke="#9EE6D8" stroke-opacity="0.6"/>
+    <text x="529" y="281" text-anchor="middle" fill="#BEF2E8">73 Prompt Cards</text>
+  </g>
+</svg>

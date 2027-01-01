@@ -3,6 +3,7 @@
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { API_PREFIX, createWorkshop, createWorkshopHandler } from './workshop.js'
 
 const PLUGIN_DIR = path.dirname(fileURLToPath(import.meta.url))
 // Two supported layouts:
@@ -227,6 +228,16 @@ function registerOne(ctx, skill) {
   })
 }
 
+function optionalService(ctx, serviceName) {
+  try {
+    if (typeof ctx.get === 'function') {
+      const value = ctx.get(serviceName)
+      if (value) return value
+    }
+  } catch { /* optional service */ }
+  try { return ctx[serviceName] } catch { return undefined }
+}
+
 export function apply(ctx, config = {}) {
   const requested = typeof config?.language === 'string' ? config.language.trim().toLowerCase() : ''
   const language = LANGUAGES.includes(requested) ? requested : 'zh'
@@ -253,5 +264,34 @@ export function apply(ctx, config = {}) {
   }
   if (registeredCount === 0) {
     throw new Error('no Voyageur skills could be registered')
+  }
+
+  // Prompt Workshop: host API + optional browser route. The skills above stay
+  // fully usable even when the web server or an LLM is unavailable.
+  try {
+    const workshop = createWorkshop({
+      pluginDir: PLUGIN_DIR,
+      contentDir: CONTENT_DIR,
+      language,
+      upstreamSkills: skills,
+      config,
+      ctx,
+      log: console,
+    })
+    const webServer = optionalService(ctx, 'webServer')
+    if (!webServer || typeof webServer.register !== 'function') {
+      warn('webServer service is unavailable; prompt workshop UI/API is not mounted (skills still work)')
+      return
+    }
+    const registerRoute = () => webServer.register({
+      kind: 'prefix',
+      path: API_PREFIX,
+      handler: createWorkshopHandler(workshop, console),
+      auth: 'required',
+    })
+    if (typeof ctx.effect === 'function') ctx.effect(registerRoute)
+    else registerRoute()
+  } catch (error) {
+    warn(`prompt workshop failed to start: ${error instanceof Error ? error.message : String(error)}`)
   }
 }

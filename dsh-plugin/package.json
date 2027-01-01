@@ -1,8 +1,8 @@
 {
   "name": "dsh-voyageur-skills",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
-  "description": "Voyageur Skills repository as DSH runtime skills (zh/en) plus a built-in library of 73 bilingual prompt cards.",
+  "description": "Voyageur Skills as DSH runtime skills (zh/en), a built-in library of 73 bilingual prompt cards, and the Voyageur Prompt Workshop for one-click prompt optimization and templates.",
   "license": "MIT",
   "type": "module",
   "icon": "icon.svg",
@@ -17,24 +17,30 @@
   },
   "exports": {
     ".": "./index.js",
+    "./client": "./client.js",
     "./package.json": "./package.json",
     "./locale/*.json": "./locale/*.json",
     "./icon": "./icon.svg"
   },
   "files": [
     "index.js",
+    "workshop.js",
+    "client.js",
     "cordis.patch.yml",
     "icon.svg",
     "locale",
     "content",
     "scripts",
+    "assets",
     "snapshot.json",
     "README.md",
     "LICENSE",
+    "CONTRIBUTING.md",
     "说明书.md"
   ],
   "scripts": {
     "smoke": "node scripts/smoke-test.mjs",
+    "test": "node scripts/workshop-test.mjs",
     "sync": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/sync-content.ps1"
   },
   "engines": {
@@ -43,6 +49,13 @@
   "dsh": {
     "bundle": {
       "patch": "./cordis.patch.yml"
+    },
+    "client": {
+      "platform": "web",
+      "immediately": true,
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-conversation"
+      ]
     }
   }
 }

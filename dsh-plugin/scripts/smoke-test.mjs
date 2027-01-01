@@ -28,8 +28,18 @@ const manifest = JSON.parse(readFileSync(path.join(PLUGIN_DIR, 'package.json'), 
 assert.equal(manifest.name, 'dsh-voyageur-skills')
 assert.equal(manifest.dsh.bundle.patch, './cordis.patch.yml')
 assert.equal(manifest.engines.dsh, '^0.4.0-rc.2')
-for (const p of ['index.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'snapshot.json', 'README.md']) {
+for (const p of ['index.js', 'workshop.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'snapshot.json', 'README.md', 'scripts/workshop-test.mjs']) {
   assert.ok(existsSync(path.join(PLUGIN_DIR, p)), `missing ${p}`)
+}
+assert.equal(manifest.version, '0.2.0')
+assert.equal(manifest.exports['./client'], './client.js')
+assert.deepEqual(manifest.dsh.client, {
+  platform: 'web',
+  immediately: true,
+  inject: ['@deepseek-ai/dsh-client-ui-conversation'],
+})
+for (const p of ['workshop.js', 'client.js']) {
+  assert.ok(manifest.files.includes(p), `package.json files must include ${p}`)
 }
 for (const localeFile of ['locale/zh.json', 'locale/en.json']) {
   const locale = JSON.parse(readFileSync(path.join(PLUGIN_DIR, localeFile), 'utf8'))
