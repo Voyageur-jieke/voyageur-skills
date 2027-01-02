@@ -20,6 +20,14 @@ window.__ModuleLoader__.load({
         libraryError: '',
         stats: null,
         statsError: '',
+        backgrounds: {
+          loading: false,
+          busy: false,
+          error: '',
+          current: 'snow',
+          items: [],
+        },
+        outputMode: 'auto',
         busy: false,
         busySession: null,
         activeRequest: null,
@@ -29,6 +37,17 @@ window.__ModuleLoader__.load({
         saveDialog: null,
         pending: null,
         toast: null,
+        studio: {
+          text: '',
+          outputMode: 'auto',
+          busy: false,
+          activeRequest: null,
+          request: null,
+          result: null,
+          clarify: null,
+          error: '',
+          showResult: false,
+        },
       },
       listeners: new Set(),
       set(patch) {
@@ -47,6 +66,10 @@ window.__ModuleLoader__.load({
       return useSyncExternalStore(store.subscribe.bind(store), () => (selector ? selector(store.state) : store.state))
     }
     function stateValue() { return store.state }
+    function setStudio(patch) {
+      const next = typeof patch === 'function' ? patch(store.state.studio) : patch
+      store.set({ studio: { ...store.state.studio, ...next } })
+    }
 
     let toastTimer = null
     function showToast(kind, text, undo = null) {
@@ -105,6 +128,104 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function setBackgrounds(patch) {
+      store.set({ backgrounds: { ...store.state.backgrounds, ...patch } })
+    }
+    function applyBackgroundPayload(data) {
+      setBackgrounds({
+        loading: false,
+        busy: false,
+        error: '',
+        current: typeof data.current === 'string' ? data.current : 'snow',
+        items: Array.isArray(data.items) ? data.items : [],
+      })
+    }
+    async function loadBackgrounds() {
+      setBackgrounds({ loading: true, error: '' })
+      try {
+        const data = await api('/backgrounds')
+        applyBackgroundPayload(data)
+        return data
+      } catch (error) {
+        setBackgrounds({ loading: false, error: error.message || '背景加载失败' })
+        throw error
+      }
+    }
+    async function chooseWorkshopBackground(id) {
+      if (!id || store.state.backgrounds.busy) return false
+      setBackgrounds({ busy: true, error: '' })
+      try {
+        const data = await api('/backgrounds/select', { method: 'POST', body: { id } })
+        applyBackgroundPayload(data)
+        const item = (data.items || []).find((entry) => entry.id === data.current)
+        showToast('success', `已切换背景：${item ? item.name : id}`)
+        return true
+      } catch (error) {
+        const message = error.message || '切换背景失败'
+        setBackgrounds({ busy: false, error: message })
+        showToast('error', message)
+        return false
+      }
+    }
+    function readBackgroundFile(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader()
+        reader.onload = () => resolve(String(reader.result || ''))
+        reader.onerror = () => reject(new Error('读取图片失败，请重试或换一张图片'))
+        reader.readAsDataURL(file)
+      })
+    }
+    async function uploadWorkshopBackground(file) {
+      if (!file || store.state.backgrounds.busy) return false
+      const allowed = ['image/jpeg', 'image/png', 'image/webp', 'image/gif']
+      if (!allowed.includes(file.type)) {
+        const message = '仅支持 JPG、PNG、WebP 或 GIF 图片'
+        setBackgrounds({ error: message })
+        showToast('error', message)
+        return false
+      }
+      if (file.size > 5 * 1024 * 1024) {
+        const message = '背景图片不能超过 5MB，请压缩后再导入'
+        setBackgrounds({ error: message })
+        showToast('error', message)
+        return false
+      }
+      setBackgrounds({ busy: true, error: '' })
+      try {
+        const dataUrl = await readBackgroundFile(file)
+        const data = await api('/backgrounds/upload', {
+          method: 'POST',
+          body: { name: String(file.name || '').replace(/\.[^.]+$/, ''), dataUrl },
+        })
+        applyBackgroundPayload(data)
+        showToast('success', '已导入并切换为你的自定义背景')
+        return true
+      } catch (error) {
+        const message = error.message || '导入背景失败'
+        setBackgrounds({ busy: false, error: message })
+        showToast('error', message)
+        return false
+      }
+    }
+    async function deleteWorkshopBackground(item) {
+      if (!item || item.builtin || store.state.backgrounds.busy) return false
+      if (typeof window !== 'undefined' && typeof window.confirm === 'function') {
+        if (!window.confirm(`删除自定义背景「${item.name}」？删除后无法恢复。`)) return false
+      }
+      setBackgrounds({ busy: true, error: '' })
+      try {
+        const data = await api('/backgrounds/delete', { method: 'POST', body: { id: item.id } })
+        applyBackgroundPayload(data)
+        showToast('success', `已删除自定义背景「${item.name}」`)
+        return true
+      } catch (error) {
+        const message = error.message || '删除背景失败'
+        setBackgrounds({ busy: false, error: message })
+        showToast('error', message)
+        return false
+      }
+    }
+
     function replaceUserTemplate(item) {
       const library = store.state.library
       if (!library) return
@@ -155,6 +276,7 @@ window.__ModuleLoader__.load({
       const request = {
         text: options.text,
         skill: options.skill || 'auto',
+        outputMode: options.outputMode || store.state.outputMode || 'auto',
         templateName: options.templateName || '',
         templateContent: options.templateContent || '',
         templateId: options.templateId || '',
@@ -170,7 +292,7 @@ window.__ModuleLoader__.load({
       try {
         const data = await api('/optimize', {
           method: 'POST',
-          body: { text: request.text, skill: request.skill, templateName: request.templateName, templateContent: request.templateContent, answers: request.answers },
+          body: { text: request.text, skill: request.skill, outputMode: request.outputMode, templateName: request.templateName, templateContent: request.templateContent, answers: request.answers },
         })
         if (request.templateId) recordTemplateUse(request.templateId)
         if (data.needsClarification) {
@@ -192,6 +314,71 @@ window.__ModuleLoader__.load({
         store.set({ busy: false, busySession: null })
         showToast('error', error.message || '优化失败，输入框内容没有被改动')
       }
+    }
+
+    let studioRequestSeq = 0
+    async function runStudioOptimize(options) {
+      const request = {
+        text: options.text,
+        skill: options.skill || 'auto',
+        outputMode: options.outputMode || store.state.studio.outputMode || 'auto',
+        templateName: options.templateName || '',
+        templateContent: options.templateContent || '',
+        templateId: options.templateId || '',
+        answers: Array.isArray(options.answers) ? options.answers : [],
+      }
+      const seq = ++studioRequestSeq
+      setStudio({
+        busy: true,
+        activeRequest: request,
+        error: '',
+        ...(options.keepResult ? {} : { result: null, request: null, showResult: false }),
+        ...(options.keepClarify ? {} : { clarify: null }),
+      })
+      try {
+        const data = await api('/optimize', {
+          method: 'POST',
+          body: { text: request.text, skill: request.skill, outputMode: request.outputMode, templateName: request.templateName, templateContent: request.templateContent, answers: request.answers },
+        })
+        if (seq !== studioRequestSeq) return
+        if (data.needsClarification) {
+          setStudio({
+            busy: false,
+            result: null,
+            request: null,
+            showResult: false,
+            clarify: { ...data, request },
+          })
+          return
+        }
+        setStudio({
+          busy: false,
+          clarify: null,
+          request,
+          result: { ...data, request },
+          showResult: true,
+        })
+        loadStats().catch(() => {})
+      } catch (error) {
+        if (seq !== studioRequestSeq) return
+        const message = error.message || '生成预案失败，输入框内容没有被改动'
+        setStudio({ busy: false, error: message })
+        showToast('error', message)
+      }
+    }
+
+    function mergeAnswers(previous, additions) {
+      const merged = []
+      for (const item of [...(Array.isArray(previous) ? previous : []), ...(Array.isArray(additions) ? additions : [])]) {
+        if (!item || typeof item.question !== 'string' || typeof item.answer !== 'string') continue
+        const question = item.question.trim()
+        const answer = item.answer.trim()
+        if (!question || !answer) continue
+        const existing = merged.findIndex((entry) => entry.question === question)
+        if (existing >= 0) merged[existing] = { question, answer }
+        else merged.push({ question, answer })
+      }
+      return merged
     }
 
     async function copyText(text) {
@@ -234,8 +421,12 @@ window.__ModuleLoader__.load({
     .vw-tool-btn:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}
     .vw-tool-btn:disabled{opacity:.5;cursor:default}
     .vw-tool-star{color:var(--dsw-alias-brand-primary,#3b82f6);font-size:13px;line-height:1}
+    .vw-tool-select{height:26px;max-width:112px;padding:0 5px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:11.5px;line-height:1;cursor:pointer;box-sizing:border-box}
+    .vw-tool-select:hover{border-color:var(--dsw-alias-border-l1,rgba(148,163,184,.3));color:var(--dsw-alias-label-primary,#111827)}
+    .vw-tool-select:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#3b82f6);outline-offset:1px}
+    .vw-tool-select:disabled{opacity:.5;cursor:default}
     .vw-backdrop{position:fixed;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(15,23,42,.42);backdrop-filter:blur(3px);box-sizing:border-box}
-    .vw-modal{width:min(920px,100%);max-height:min(88vh,920px);display:flex;flex-direction:column;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1,#ffffff));color:var(--dsw-alias-label-primary,#111827);border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.3));border-radius:16px;box-shadow:0 24px 80px rgba(15,23,42,.28);overflow:hidden;box-sizing:border-box;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+    .vw-modal{width:min(1040px,100%);max-height:min(88vh,920px);display:flex;flex-direction:column;background:var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1,#ffffff));color:var(--dsw-alias-label-primary,#111827);border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.3));border-radius:16px;box-shadow:0 24px 80px rgba(15,23,42,.28);overflow:hidden;box-sizing:border-box;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
     .vw-modal-sm{width:min(560px,100%)}
     .vw-modal-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;padding:18px 22px 14px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.24))}
     .vw-modal-title{font-size:17px;font-weight:650;letter-spacing:.01em;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
@@ -264,12 +455,41 @@ window.__ModuleLoader__.load({
     .vw-loading{display:flex;align-items:center;gap:14px;padding:18px 2px}
     .vw-loading-title{font-size:14px;font-weight:600}
     .vw-loading-sub{margin-top:5px;font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary,#6b7280)}
-    .vw-compare{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);gap:14px;align-items:start}
-    .vw-pane{min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.28));border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(148,163,184,.04));overflow:hidden}
-    .vw-pane-optimized{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 42%,var(--dsw-alias-border-l1,transparent));box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 10%,transparent)}
-    .vw-pane-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 13px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.22));font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary,#6b7280);letter-spacing:.02em}
-    .vw-pane-body{padding:13px;font-size:13px;line-height:1.72;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:44vh;overflow:auto;margin:0;font-family:inherit}
-    .vw-pane-meta{padding:11px 13px;border-top:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.22));display:flex;flex-direction:column;gap:9px}
+    .vw-result-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px;padding:8px 11px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.28));border-radius:11px;background:var(--dsw-alias-bg-layer-1,rgba(148,163,184,.04))}
+    .vw-result-bar-left{display:flex;align-items:center;gap:9px;flex-wrap:wrap;min-width:0}
+    .vw-result-bar-label{font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary,#6b7280)}
+    .vw-seg{display:inline-flex;padding:2px;border-radius:9px;background:var(--dsw-alias-bg-layer-2,rgba(148,163,184,.16))}
+    .vw-seg-btn{height:27px;padding:0 11px;border:0;border-radius:7px;background:transparent;color:var(--dsw-alias-label-secondary,#6b7280);font:inherit;font-size:12px;line-height:1;cursor:pointer}
+    .vw-seg-btn-active{background:var(--dsw-alias-bg-layer-1,#fff);color:var(--dsw-alias-label-primary,#111827);font-weight:650;box-shadow:0 1px 4px rgba(15,23,42,.1)}
+    .vw-seg-btn:disabled{opacity:.5;cursor:default}
+    .vw-result-layout{display:grid;grid-template-columns:minmax(215px,275px) minmax(0,1fr);gap:14px;align-items:start}
+    .vw-side{display:flex;flex-direction:column;gap:9px;min-width:0}
+    .vw-side-card{min-width:0;padding:10px 12px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.28));border-radius:11px;background:var(--dsw-alias-bg-layer-1,rgba(148,163,184,.04));box-sizing:border-box}
+    .vw-side-card-confirm{border-color:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 36%,var(--dsw-alias-border-l1,transparent));background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 5%,transparent)}
+    .vw-side-text{font-size:12.5px;line-height:1.68;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere}
+    .vw-answer-list{display:flex;flex-direction:column;gap:6px}
+    .vw-answer-item{font-size:12px;line-height:1.6;word-break:break-word}
+    .vw-answer-q{color:var(--dsw-alias-label-secondary,#6b7280)}
+    .vw-answer-a{font-weight:600}
+    .vw-output{min-width:0;display:flex;flex-direction:column;gap:10px}
+    .vw-output-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:0 2px}
+    .vw-output-title{font-size:13px;font-weight:700}
+    .vw-prompt-card{min-width:0;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.28));border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(148,163,184,.035));overflow:hidden}
+    .vw-prompt-card-primary{border-color:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 42%,var(--dsw-alias-border-l1,transparent));box-shadow:0 0 0 1px color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 9%,transparent)}
+    .vw-prompt-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:9px 12px;border-bottom:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.2));background:color-mix(in srgb,var(--dsw-alias-bg-layer-2,rgba(148,163,184,.1)) 55%,transparent)}
+    .vw-prompt-label{font-size:12px;font-weight:700;letter-spacing:.01em;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+    .vw-prompt-body{margin:0;padding:11px 12px;font-family:inherit;font-size:13px;line-height:1.75;white-space:pre-wrap;word-break:break-word;overflow-wrap:anywhere;max-height:35vh;overflow:auto}
+    .vw-prompt-body-doc{max-height:42vh;font-size:12.5px}
+    .vw-keywords{display:flex;flex-wrap:wrap;gap:6px;padding:11px 12px}
+    .vw-keyword{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:var(--dsw-alias-bg-layer-2,rgba(148,163,184,.15));font-size:12px;line-height:1.5;word-break:break-word}
+    .vw-details{padding:10px 12px}
+    .vw-details summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--dsw-alias-label-secondary,#6b7280);line-height:1.6}
+    .vw-details summary:hover{color:var(--dsw-alias-label-primary,#111827)}
+    .vw-details-body{margin-top:9px;padding-top:9px;border-top:1px dashed var(--dsw-alias-border-l1,rgba(148,163,184,.3))}
+    .vw-confirm-panel{margin-bottom:12px;padding:11px 12px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 35%,var(--dsw-alias-border-l1,transparent));border-radius:12px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 5%,transparent)}
+    .vw-confirm-head{display:flex;align-items:flex-start;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+    .vw-confirm-title{font-size:13px;font-weight:700;line-height:1.5}
+    .vw-confirm-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:9px}
     .vw-block-title{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--dsw-alias-label-secondary,#6b7280);margin-bottom:5px}
     .vw-list{margin:0;padding:0 0 0 18px;font-size:12.5px;line-height:1.7}
     .vw-list li{margin:2px 0;word-break:break-word}
@@ -277,17 +497,16 @@ window.__ModuleLoader__.load({
     .vw-default{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;line-height:1.55}
     .vw-default-key{flex:0 0 auto;color:var(--dsw-alias-label-secondary,#6b7280)}
     .vw-question{border-left:3px solid var(--dsw-alias-state-warn-primary,#d97706);padding:8px 10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 8%,transparent);border-radius:7px;font-size:12.5px;line-height:1.6;margin-top:8px}
-    .vw-question-list{display:flex;flex-direction:column;gap:8px}
-    .vw-question-card{display:flex;flex-direction:column;gap:8px;padding:10px 11px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 32%,var(--dsw-alias-border-l1,transparent));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 6%,transparent)}
-    .vw-question-text{font-size:12.5px;font-weight:600;line-height:1.6;word-break:break-word}
-    .vw-choice-row{display:flex;flex-wrap:wrap;gap:6px}
-    .vw-choice{display:inline-flex;align-items:center;min-height:27px;padding:4px 10px;border:1px solid var(--dsw-alias-border-l2,rgba(148,163,184,.45));border-radius:999px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,#111827);font:inherit;font-size:12px;line-height:1.35;text-align:left;cursor:pointer}
+    .vw-question-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:8px}
+    .vw-question-card{display:flex;flex-direction:column;gap:7px;min-width:0;padding:9px 10px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-warn-primary,#d97706) 28%,var(--dsw-alias-border-l1,transparent));border-radius:10px;background:var(--dsw-alias-bg-layer-1,rgba(255,255,255,.35))}
+    .vw-question-text{font-size:12px;font-weight:650;line-height:1.55;word-break:break-word}
+    .vw-choice-row{display:flex;flex-wrap:wrap;gap:5px}
+    .vw-choice{display:inline-flex;align-items:center;min-height:25px;padding:3px 8px;border:1px solid var(--dsw-alias-border-l2,rgba(148,163,184,.45));border-radius:999px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,#111827);font:inherit;font-size:11.5px;line-height:1.35;text-align:left;cursor:pointer}
     .vw-choice:hover{border-color:var(--dsw-alias-brand-primary,#2563eb)}
     .vw-choice:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:1px}
     .vw-choice:disabled{opacity:.5;cursor:default}
     .vw-choice-active{border-color:var(--dsw-alias-brand-primary,#2563eb);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 14%,var(--dsw-alias-bg-layer-1,#fff));color:var(--dsw-alias-brand-primary,#2563eb);font-weight:650}
-    .vw-question-input{height:32px;padding:0 10px;font-size:12.5px}
-    .vw-answer-summary{font-size:12px;line-height:1.6;color:var(--dsw-alias-label-secondary,#6b7280);margin-top:5px;word-break:break-word}
+    .vw-question-input{height:30px;padding:0 9px;font-size:12px}
     .vw-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
     .vw-option{display:flex;flex-direction:column;align-items:flex-start;gap:4px;text-align:left;padding:11px 12px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.3));border-radius:10px;background:var(--dsw-alias-bg-layer-1,transparent);color:var(--dsw-alias-label-primary,#111827);font:inherit;cursor:pointer}
     .vw-option:hover{border-color:var(--dsw-alias-brand-primary,#2563eb);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 7%,transparent)}
@@ -320,6 +539,17 @@ window.__ModuleLoader__.load({
     .vw-hero-star{color:var(--dsw-alias-brand-primary,#2563eb);font-size:24px;line-height:1}
     .vw-hero-desc{margin-top:9px;font-size:13px;line-height:1.7;color:var(--dsw-alias-label-secondary,#6b7280);max-width:720px}
     .vw-hero-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:14px}
+    .vw-studio-card{margin-top:16px;padding:17px 18px 18px;border:1px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 35%,var(--dsw-alias-border-l1,transparent));border-radius:15px;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 4%,var(--dsw-alias-bg-layer-1,rgba(148,163,184,.025)))}
+    .vw-studio-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+    .vw-studio-title{font-size:15px;font-weight:700}
+    .vw-studio-sub{margin-top:3px;font-size:12px;line-height:1.65;color:var(--dsw-alias-label-secondary,#6b7280)}
+    .vw-studio-input{min-height:86px;max-height:220px}
+    .vw-studio-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px}
+    .vw-studio-mode{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .vw-studio-mode .vw-select{max-width:180px}
+    .vw-studio-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+    .vw-studio-pending{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:10px;padding:9px 11px;border:1px solid color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 35%,var(--dsw-alias-border-l1,transparent));border-radius:10px;background:color-mix(in srgb,var(--dsw-alias-state-success-primary,#16a34a) 5%,transparent);font-size:12px;line-height:1.6}
+    .vw-studio-error{margin-top:10px}
     .vw-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:16px 0 20px}
     .vw-stat{padding:13px 14px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.26));border-radius:12px;background:var(--dsw-alias-bg-layer-1,rgba(148,163,184,.035));min-width:0}
     .vw-stat-value{font-size:21px;font-weight:700;letter-spacing:-.01em;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -342,7 +572,164 @@ window.__ModuleLoader__.load({
     .vw-input:focus,.vw-textarea:focus,.vw-search:focus,.vw-select:focus{outline:2px solid color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 55%,transparent);outline-offset:1px}
     .vw-small{font-size:11.5px;color:var(--dsw-alias-label-secondary,#6b7280);line-height:1.6}
     .vw-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
-    @media (max-width:720px){.vw-compare{grid-template-columns:1fr}.vw-options{grid-template-columns:1fr}.vw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vw-page-inner{padding:18px 14px 60px}.vw-hero{padding:18px 16px}.vw-hero-title{font-size:23px}.vw-modal-head,.vw-modal-body,.vw-modal-foot{padding-left:16px;padding-right:16px}.vw-backdrop{padding:10px}.vw-pane-body{max-height:30vh}}
+    @media (max-width:720px){.vw-result-layout{grid-template-columns:1fr}.vw-options{grid-template-columns:1fr}.vw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.vw-page-inner{padding:18px 14px 60px}.vw-hero{padding:18px 16px}.vw-hero-title{font-size:23px}.vw-modal-head,.vw-modal-body,.vw-modal-foot{padding-left:16px;padding-right:16px}.vw-backdrop{padding:10px}.vw-prompt-body{max-height:30vh}.vw-question-list{grid-template-columns:1fr}}
+
+    /* ---- v0.2.2 glass theme (scoped to the workshop panel) ---- */
+    .vw-backdrop{background:rgba(8,20,27,.34);backdrop-filter:blur(5px) saturate(1.05);-webkit-backdrop-filter:blur(5px) saturate(1.05)}
+    .vw-modal{background:color-mix(in srgb,var(--dsw-alias-bg-overlay,var(--dsw-alias-bg-layer-1,#fff)) 92%,transparent);border-color:rgba(255,255,255,.45);box-shadow:0 30px 90px rgba(5,17,24,.34);backdrop-filter:blur(24px) saturate(1.15);-webkit-backdrop-filter:blur(24px) saturate(1.15)}
+    .vw-page{
+      --vw-ink:#1a2c2f;--vw-ink-soft:#405658;--vw-muted:#607679;
+      --vw-gold:#a77c42;--vw-gold-bright:#d8b57c;--vw-gold-soft:rgba(190,155,95,.18);
+      --vw-glass:rgba(248,251,250,.48);--vw-glass-strong:rgba(248,251,250,.66);--vw-glass-soft:rgba(248,251,250,.28);--vw-glass-border:rgba(255,255,255,.66);
+      --vw-field:rgba(255,255,255,.42);--vw-field-focus:rgba(255,255,255,.62);--vw-chip:rgba(255,255,255,.32);--vw-chip-active:rgba(255,255,255,.70);
+      --vw-card:rgba(255,255,255,.34);--vw-card-hover:rgba(255,255,255,.50);
+      --vw-shadow:0 20px 56px rgba(28,54,62,.14);--vw-shadow-soft:0 8px 24px rgba(28,54,62,.09);
+      --vw-danger:#9f3d33;--vw-pending-bg:rgba(231,244,235,.55);--vw-pending-border:rgba(98,150,121,.55);
+      position:relative;height:100%;overflow:auto;box-sizing:border-box;color:var(--vw-ink);
+      background-color:#dfeaf0;background-image:linear-gradient(180deg,rgba(245,250,251,.46),rgba(237,244,247,.25) 40%,rgba(233,242,245,.44)),var(--vw-bg-url);
+      background-size:cover;background-position:center;background-repeat:no-repeat;background-attachment:fixed;
+    }
+    .vw-page[data-bg-tone="dark"]{
+      --vw-ink:#f5f0e3;--vw-ink-soft:#dde4df;--vw-muted:#b9c8c6;
+      --vw-gold:#e2c486;--vw-gold-bright:#f3dba8;--vw-gold-soft:rgba(226,196,134,.14);
+      --vw-glass:rgba(17,30,40,.50);--vw-glass-strong:rgba(19,33,44,.68);--vw-glass-soft:rgba(19,33,44,.30);--vw-glass-border:rgba(255,235,200,.20);
+      --vw-field:rgba(255,255,255,.08);--vw-field-focus:rgba(255,255,255,.13);--vw-chip:rgba(255,255,255,.08);--vw-chip-active:rgba(255,255,255,.16);
+      --vw-card:rgba(255,255,255,.055);--vw-card-hover:rgba(255,255,255,.10);
+      --vw-shadow:0 22px 60px rgba(2,8,14,.38);--vw-shadow-soft:0 8px 24px rgba(2,8,14,.26);
+      --vw-danger:#f0a59b;--vw-pending-bg:rgba(45,85,71,.42);--vw-pending-border:rgba(139,190,157,.46);
+      background-image:linear-gradient(180deg,rgba(6,14,23,.42),rgba(8,20,30,.24) 44%,rgba(5,13,22,.50)),var(--vw-bg-url);
+    }
+    .vw-page[data-bg-custom="true"]{background-image:linear-gradient(180deg,rgba(244,248,249,.56),rgba(240,246,248,.42) 48%,rgba(233,241,244,.58)),var(--vw-bg-url)}
+    .vw-page .vw-page-inner{max-width:1180px;padding:34px 32px 86px;font-family:ui-sans-serif,system-ui,-apple-system,"Segoe UI","Microsoft YaHei",sans-serif}
+    .vw-page .vw-hero{
+      padding:28px 34px 30px;border:1px solid var(--vw-glass-border);border-radius:24px;
+      background:radial-gradient(560px 240px at 92% -12%,var(--vw-gold-soft),transparent 70%),linear-gradient(135deg,var(--vw-glass-strong),var(--vw-glass) 54%,var(--vw-glass-soft));
+      box-shadow:var(--vw-shadow);backdrop-filter:blur(22px) saturate(1.25);-webkit-backdrop-filter:blur(22px) saturate(1.25);
+    }
+    .vw-page .vw-hero-top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:8px}
+    .vw-page .vw-hero-kicker{margin-bottom:0;font-size:10.5px;font-weight:700;letter-spacing:.24em;color:var(--vw-gold);font-family:Georgia,"Times New Roman",serif}
+    .vw-page .vw-hero-title{font-family:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC","SimSun",serif;font-size:38px;font-weight:700;letter-spacing:.08em;line-height:1.24;gap:12px;color:var(--vw-ink);text-shadow:0 1px 0 rgba(255,255,255,.24)}
+    .vw-page[data-bg-tone="dark"] .vw-hero-title{text-shadow:0 2px 12px rgba(0,0,0,.35)}
+    .vw-page .vw-hero-star{color:var(--vw-gold);font-size:21px;line-height:1}
+    .vw-page .vw-hero-desc{margin-top:12px;max-width:830px;color:var(--vw-ink-soft);font-size:13.5px;line-height:1.85}
+    .vw-page .vw-hero-meta{margin-top:17px;gap:8px}
+    .vw-page .vw-badge{border:1px solid var(--vw-glass-border);background:var(--vw-chip);color:var(--vw-ink);height:24px;padding:0 10px;font-size:11px;font-weight:600;letter-spacing:.02em;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .vw-page .vw-badge-muted{background:var(--vw-glass-soft);color:var(--vw-ink-soft)}
+    .vw-bg-trigger{display:inline-flex;align-items:center;gap:9px;height:38px;padding:0 14px 0 6px;border:1px solid var(--vw-glass-border);border-radius:999px;background:var(--vw-glass-strong);color:var(--vw-ink);font:inherit;font-size:12px;line-height:1;cursor:pointer;box-shadow:var(--vw-shadow-soft);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);transition:transform .18s ease,border-color .18s ease,background .18s ease}
+    .vw-bg-trigger:hover{border-color:var(--vw-gold);background:var(--vw-field-focus);transform:translateY(-1px)}
+    .vw-bg-trigger:focus-visible{outline:2px solid var(--vw-gold);outline-offset:2px}
+    .vw-bg-trigger-swatch{width:36px;height:26px;border-radius:999px;background-size:cover;background-position:center;border:1px solid rgba(255,255,255,.55);box-shadow:inset 0 0 0 1px rgba(15,40,44,.08)}
+    .vw-bg-trigger-name{color:var(--vw-ink-soft);font-weight:600}
+    .vw-page .vw-btn{border:1px solid var(--vw-glass-border);border-radius:12px;background:var(--vw-chip);color:var(--vw-ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:0 2px 8px rgba(28,55,58,.06);transition:background .16s ease,border-color .16s ease,transform .12s ease,box-shadow .16s ease}
+    .vw-page .vw-btn:hover{border-color:var(--vw-gold);background:var(--vw-chip-active);color:var(--vw-ink);box-shadow:0 5px 14px rgba(28,55,58,.10)}
+    .vw-page .vw-btn:focus-visible{outline:2px solid var(--vw-gold);outline-offset:2px}
+    .vw-page .vw-btn-primary{border-color:rgba(255,255,255,.24);background:linear-gradient(135deg,#2e5d58,#1d3f3e);color:#f8f4e8;box-shadow:0 10px 24px rgba(18,50,48,.25)}
+    .vw-page .vw-btn-primary:hover{border-color:var(--vw-gold-bright);background:linear-gradient(135deg,#386e68,#244b49);color:#fff;filter:none;box-shadow:0 12px 28px rgba(18,50,48,.32)}
+    .vw-page .vw-btn-ghost{border-color:transparent;background:transparent;box-shadow:none;color:var(--vw-ink-soft)}
+    .vw-page .vw-btn-ghost:hover{border-color:var(--vw-glass-border);background:var(--vw-chip);color:var(--vw-ink);box-shadow:none}
+    .vw-page .vw-btn-danger{color:var(--vw-danger)}
+    .vw-page .vw-btn-danger:hover{color:var(--vw-danger);border-color:color-mix(in srgb,var(--vw-danger) 45%,transparent)}
+    .vw-page .vw-input,.vw-page .vw-textarea,.vw-page .vw-select,.vw-page .vw-search{border:1px solid var(--vw-glass-border);background:var(--vw-field);color:var(--vw-ink);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+    .vw-page .vw-textarea{border-radius:15px;padding:14px 16px;font-size:13.5px;line-height:1.8;resize:vertical}
+    .vw-page .vw-input::placeholder,.vw-page .vw-textarea::placeholder,.vw-page .vw-search::placeholder{color:var(--vw-muted);opacity:.82}
+    .vw-page .vw-input:focus,.vw-page .vw-textarea:focus,.vw-page .vw-select:focus,.vw-page .vw-search:focus{outline:0;border-color:var(--vw-gold);background:var(--vw-field-focus);box-shadow:0 0 0 3px var(--vw-gold-soft),inset 0 1px 0 rgba(255,255,255,.24)}
+    .vw-page .vw-select,.vw-page .vw-search{border-radius:12px}
+    .vw-page .vw-select{padding:0 12px}
+    .vw-page .vw-select option{background:#f5f7f4;color:#1d2c2f}
+    .vw-page[data-bg-tone="dark"] .vw-select option{background:#172733;color:#f2eee3}
+    .vw-page .vw-studio-card{
+      margin-top:22px;padding:24px 26px 23px;border:1px solid var(--vw-glass-border);border-radius:22px;
+      background:linear-gradient(142deg,var(--vw-glass-strong),var(--vw-glass));box-shadow:var(--vw-shadow);
+      backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);
+    }
+    .vw-page .vw-studio-head{margin-bottom:13px}
+    .vw-page .vw-studio-title,.vw-page .vw-panel-title{font-family:"Songti SC","STSong","Noto Serif SC","SimSun",serif;font-size:20px;font-weight:700;letter-spacing:.07em;color:var(--vw-ink)}
+    .vw-page .vw-studio-sub{color:var(--vw-ink-soft);font-size:12.5px;line-height:1.75;margin-top:5px}
+    .vw-page .vw-studio-input{min-height:100px;max-height:240px}
+    .vw-page .vw-studio-bar{margin-top:12px;align-items:flex-end}
+    .vw-page .vw-label{color:var(--vw-ink-soft);font-size:12px;letter-spacing:.03em}
+    .vw-page .vw-small,.vw-page .vw-footnote,.vw-page .vw-count{color:var(--vw-ink-soft)}
+    .vw-page .vw-footnote{line-height:1.75}
+    .vw-page .vw-studio-pending{border:1px solid var(--vw-pending-border);border-radius:13px;background:var(--vw-pending-bg);color:var(--vw-ink);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    .vw-page .vw-stats{gap:14px;margin:20px 0 22px}
+    .vw-page .vw-stat{
+      padding:18px 19px 16px;border:1px solid var(--vw-glass-border);border-radius:19px;
+      background:linear-gradient(145deg,var(--vw-glass-strong),var(--vw-glass));box-shadow:var(--vw-shadow-soft);
+      backdrop-filter:blur(18px) saturate(1.2);-webkit-backdrop-filter:blur(18px) saturate(1.2);
+      transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease;
+    }
+    .vw-page .vw-stat:hover{transform:translateY(-2px);border-color:var(--vw-gold);box-shadow:0 12px 30px rgba(28,54,62,.15)}
+    .vw-page .vw-stat-value{font-family:Georgia,"Times New Roman",serif;font-size:29px;font-weight:600;letter-spacing:-.01em;color:var(--vw-ink);line-height:1.15}
+    .vw-page .vw-stat-label{margin-top:7px;color:var(--vw-ink-soft);font-size:12px;letter-spacing:.02em}
+    .vw-page .vw-panel-card{
+      padding:23px 25px 25px;border:1px solid var(--vw-glass-border);border-radius:22px;
+      background:linear-gradient(145deg,var(--vw-glass-strong),var(--vw-glass));box-shadow:var(--vw-shadow);
+      backdrop-filter:blur(22px) saturate(1.2);-webkit-backdrop-filter:blur(22px) saturate(1.2);
+    }
+    .vw-page .vw-panel-head{margin-bottom:17px}
+    .vw-page .vw-tabs{border:1px solid var(--vw-glass-border);border-radius:13px;padding:4px;background:var(--vw-chip);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+    .vw-page .vw-tab{height:30px;border-radius:9px;color:var(--vw-ink-soft)}
+    .vw-page .vw-tab:hover{color:var(--vw-ink)}
+    .vw-page .vw-tab-active{background:var(--vw-chip-active);color:var(--vw-ink);font-weight:650;box-shadow:0 3px 10px rgba(24,48,54,.10)}
+    .vw-page .vw-toolbar{gap:9px;margin-bottom:15px}
+    .vw-page .vw-card{
+      padding:15px 15px 14px;border:1px solid var(--vw-glass-border);border-radius:17px;
+      background:linear-gradient(155deg,var(--vw-card),transparent);box-shadow:0 4px 16px rgba(32,60,68,.06);
+      backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px);
+      transition:transform .18s ease,border-color .18s ease,box-shadow .18s ease,background .18s ease;
+    }
+    .vw-page .vw-card:hover{transform:translateY(-2px);border-color:var(--vw-gold);background:var(--vw-card-hover);box-shadow:0 14px 30px rgba(28,54,62,.15)}
+    .vw-page .vw-card-title{color:var(--vw-ink);font-size:14px;letter-spacing:.01em}
+    .vw-page .vw-card-desc{color:var(--vw-ink-soft);font-size:12.5px;line-height:1.7}
+    .vw-page .vw-card-code{color:var(--vw-muted)}
+    .vw-page .vw-card .vw-badge{height:22px;background:var(--vw-chip);border-color:var(--vw-glass-border);color:var(--vw-ink-soft);backdrop-filter:none;-webkit-backdrop-filter:none}
+    .vw-page .vw-empty{border:1px dashed var(--vw-glass-border);background:var(--vw-glass-soft);color:var(--vw-ink-soft)}
+    .vw-page .vw-loading-title{color:var(--vw-ink)}
+    .vw-page .vw-loading-sub{color:var(--vw-ink-soft)}
+    .vw-page .vw-spinner{border-color:var(--vw-gold-soft);border-top-color:var(--vw-gold)}
+    .vw-page .vw-error-box{background:rgba(159,61,51,.10);border-color:rgba(159,61,51,.42);color:var(--vw-danger);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .vw-page[data-bg-tone="dark"] .vw-error-box{background:rgba(120,39,31,.30);border-color:rgba(240,165,155,.42);color:#ffd2ca}
+    .vw-bg-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:12px}
+    .vw-bg-card{position:relative;padding:7px 7px 9px;border:1px solid var(--dsw-alias-border-l1,rgba(148,163,184,.32));border-radius:15px;background:var(--dsw-alias-bg-layer-2,rgba(148,163,184,.06));transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+    .vw-bg-card:hover{transform:translateY(-2px);border-color:var(--dsw-alias-brand-primary,#3b82f6)}
+    .vw-bg-card[data-selected="true"]{border-color:var(--dsw-alias-brand-primary,#2563eb);box-shadow:0 0 0 2px color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 22%,transparent)}
+    .vw-bg-card-main{display:block;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
+    .vw-bg-card-main:disabled{opacity:.65;cursor:default}
+    .vw-bg-card-main:focus-visible{outline:2px solid var(--dsw-alias-brand-primary,#2563eb);outline-offset:3px;border-radius:11px}
+    .vw-bg-thumb{display:block;width:100%;aspect-ratio:16/9;border-radius:10px;background-size:cover;background-position:center;box-shadow:inset 0 0 0 1px rgba(255,255,255,.25),0 6px 16px rgba(15,23,42,.15)}
+    .vw-bg-name{display:block;margin-top:8px;padding:0 3px;font-size:12.5px;font-weight:650;line-height:1.45;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+    .vw-bg-meta{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:2px;padding:0 3px;font-size:11px;line-height:1.5;color:var(--dsw-alias-label-secondary,#6b7280)}
+    .vw-bg-remove{position:absolute;top:12px;right:12px;height:25px;padding:0 9px;border:1px solid rgba(255,255,255,.42);border-radius:999px;background:rgba(13,24,32,.58);color:#fff;font:inherit;font-size:11px;line-height:1;cursor:pointer;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+    .vw-bg-remove:hover{background:rgba(140,45,38,.86)}
+    .vw-bg-remove:disabled{opacity:.5;cursor:default}
+    .vw-bg-upload{display:flex;align-items:center;gap:13px;margin-top:15px;padding:14px 16px;border:1px dashed var(--dsw-alias-border-l2,rgba(148,163,184,.55));border-radius:15px;background:var(--dsw-alias-bg-layer-2,rgba(148,163,184,.05));cursor:pointer;transition:border-color .16s ease,background .16s ease}
+    .vw-bg-upload:hover{border-color:var(--dsw-alias-brand-primary,#2563eb);background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 6%,transparent)}
+    .vw-bg-upload[data-disabled="true"]{opacity:.55;cursor:default}
+    .vw-bg-upload-plus{flex:0 0 auto;width:38px;height:38px;display:inline-flex;align-items:center;justify-content:center;border-radius:50%;background:color-mix(in srgb,var(--dsw-alias-brand-primary,#2563eb) 12%,transparent);color:var(--dsw-alias-brand-primary,#2563eb);font-size:21px;line-height:1}
+    .vw-bg-upload-title{display:block;font-size:13px;font-weight:650;line-height:1.5}
+    .vw-bg-dialog-note{margin-top:13px}
+    @media (max-width:820px){
+      .vw-page .vw-page-inner{padding:22px 18px 66px}
+      .vw-page .vw-hero{padding:22px 22px 24px;border-radius:20px}
+      .vw-page .vw-hero-title{font-size:31px}
+      .vw-page .vw-studio-card,.vw-page .vw-panel-card{padding:18px 17px;border-radius:19px}
+      .vw-page .vw-stats{gap:10px}
+      .vw-page .vw-stat{padding:15px 14px 14px;border-radius:16px}
+      .vw-page .vw-stat-value{font-size:25px}
+    }
+    @media (max-width:720px){
+      .vw-page .vw-page-inner{padding:16px 12px 58px}
+      .vw-page .vw-hero{padding:18px 16px 20px}
+      .vw-page .vw-hero-title{font-size:27px}
+      .vw-page .vw-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .vw-page .vw-panel-head{align-items:flex-start}
+    }
+    @media (max-width:480px){
+      .vw-page .vw-hero-top{align-items:flex-start}
+      .vw-bg-trigger{height:34px;font-size:11.5px}
+      .vw-bg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+    }
+    @media (prefers-reduced-motion:reduce){.vw-page .vw-stat,.vw-page .vw-card,.vw-bg-card,.vw-bg-trigger{transition:none}.vw-page .vw-stat:hover,.vw-page .vw-card:hover,.vw-bg-card:hover,.vw-bg-trigger:hover{transform:none}}
     `
 
     // ------------------------------------------------------------- shared bits
@@ -528,6 +915,7 @@ window.__ModuleLoader__.load({
       actionsRef.current = inputActions
       const pending = useStore((s) => s.pending)
       const busyForThis = useStore((s) => s.busy && s.busySession === sessionId)
+      const outputMode = useStore((s) => s.outputMode)
       const toolsRef = useRef(null)
 
       // Consume work queued by the main panel once the conversation composer is mounted.
@@ -550,6 +938,27 @@ window.__ModuleLoader__.load({
           if (!visible) return
           const actions = actionsRef.current
           const currentDraft = draftRef.current
+          if (work.type === 'fill') {
+            store.set({ pending: null })
+            const content = typeof work.content === 'string' ? work.content.trim() : ''
+            if (!content) {
+              showToast('error', '没有可填入的内容，请回到工坊重新生成预案。')
+              return
+            }
+            const append = Boolean(work.append)
+            const next = append && currentDraft.trim() ? `${currentDraft.replace(/\s+$/, '')}\n\n${content}` : content
+            // Notify before touching the composer draft: switching from the
+            // workshop panel can replace the composer instance immediately, so
+            // any toast registered afterwards could be lost with that instance.
+            showToast(
+              'success',
+              append && currentDraft.trim() ? `已追加${work.label || '内容'}到输入框` : `已把${work.label || '内容'}填入输入框`,
+              { sessionId, previous: currentDraft, applied: next },
+            )
+            actions.setDraft(next)
+            actions.persistDraft()
+            return
+          }
           if (work.type === 'inject') {
             store.set({ pending: null })
             actions.setDraft(work.content)
@@ -583,6 +992,17 @@ window.__ModuleLoader__.load({
 
       return h('div', { className: 'vw-tools', ref: toolsRef, 'data-voyageur-workshop': 'tools' },
         h('button', { type: 'button', className: 'vw-tool-btn', title: '调用 Voyageur 技能优化输入框中的提示词', onClick: onOptimize, disabled: busyForThis }, h(StarIcon), '提示词优化'),
+        h('select', {
+          className: 'vw-tool-select',
+          value: outputMode,
+          disabled: busyForThis,
+          'aria-label': '优化模式',
+          title: '自动：默认输出简单生图提示词；包含“设定表/三视图/完整方案”等需求时生成完整方案。也可以手动指定。',
+          onChange: (event) => store.set({ outputMode: event.target.value }),
+        },
+          h('option', { value: 'auto' }, '自动'),
+          h('option', { value: 'simple' }, '简单生图'),
+          h('option', { value: 'sheet' }, '完整设定表')),
         h('button', { type: 'button', className: 'vw-tool-btn', title: '打开模板库，注入或优化提示词', onClick: openTemplates }, '模板'))
     }
 
@@ -600,13 +1020,26 @@ window.__ModuleLoader__.load({
       }))
     }
 
-    function ResultDialog({ result, busy, draft, onClose, onReplace, onAppend, onRetry, onCopy, onRegenerate }) {
+    function ResultDialog({ result, busy, draft, onClose, onReplace, onAppend, onRetry, onCopy, onRegenerate, onModeChange, surface = 'composer' }) {
       const [responses, setResponses] = useState({})
       useEffect(() => { setResponses({}) }, [result])
-      const modeLabel = result.mode === 'expand' ? '短句骨架扩写' : '结构整理'
+      const studio = surface === 'studio'
+      const outputMode = result.outputMode === 'sheet' ? 'sheet' : 'simple'
+      const isSheet = outputMode === 'sheet'
+      const modeLabel = isSheet ? '完整设定表' : '简单生图'
+      const expansionLabel = result.mode === 'expand' ? '短句扩写' : '结构整理'
       const skillTitle = result.skill && (result.skill.title || result.skill.name) || result.skill && result.skill.name || '通用'
       const totalTokens = result.usage ? (result.usage.totalTokens || ((result.usage.inputTokens || 0) + (result.usage.outputTokens || 0))) : 0
       const modelText = result.provider && result.model ? `${result.provider} / ${result.model}` : ''
+      const original = String(result.original || draft || '')
+      const promptZh = typeof result.promptZh === 'string' ? result.promptZh.trim() : ''
+      const promptEn = typeof result.promptEn === 'string' ? result.promptEn.trim() : ''
+      const negativePrompt = typeof result.negativePrompt === 'string' ? result.negativePrompt.trim() : ''
+      const keywords = Array.isArray(result.keywords) ? result.keywords.map((item) => typeof item === 'string' ? item.trim() : '').filter(Boolean) : []
+      const documentText = isSheet && typeof result.document === 'string' ? result.document.trim() : ''
+      const fallbackRaw = result.parseFallback ? String(result.optimized || '').trim() : ''
+      const hasStructured = Boolean(promptZh || promptEn || negativePrompt || keywords.length > 0 || documentText)
+      const allText = [promptZh, promptEn ? `English Prompt:\n${promptEn}` : '', negativePrompt ? `负面提示词：${negativePrompt}` : '', keywords.length > 0 ? `关键词：${keywords.join(' / ')}` : '', documentText].filter(Boolean).join('\n\n')
       const questions = (Array.isArray(result.questions) ? result.questions : []).map((item) => {
         if (typeof item === 'string') return { question: item, options: [] }
         const question = item && typeof item.question === 'string' ? item.question : ''
@@ -624,63 +1057,121 @@ window.__ModuleLoader__.load({
       })).filter((item) => item.answer)
       const answerCount = answerPayload.length
       const previousAnswers = Array.isArray(result.answers) ? result.answers : []
+      const anchors = Array.isArray(result.anchors) ? result.anchors : []
+      const defaults = Array.isArray(result.defaults) ? result.defaults : []
       const setResponse = (index, value) => setResponses((previous) => ({ ...previous, [index]: value }))
+      const copySection = (text, label) => { if (text && !busy) onCopy(text, label) }
+      const promptCard = (key, label, text, options = {}) => h('section', { key, className: `vw-prompt-card${options.primary ? ' vw-prompt-card-primary' : ''}` },
+        h('div', { className: 'vw-prompt-head' },
+          h('div', { className: 'vw-prompt-label' }, label, options.badge ? h('span', { className: 'vw-badge vw-badge-muted' }, options.badge) : null),
+          options.copy === false ? null : h('button', { type: 'button', className: 'vw-btn vw-btn-sm vw-btn-ghost', onClick: () => copySection(text, label), disabled: busy, title: `只复制${label}` }, '复制')),
+        h('pre', { className: `vw-prompt-body${options.doc ? ' vw-prompt-body-doc' : ''}` }, text))
       return h(Modal, {
-        title: [h('span', { key: 't' }, '提示词优化结果'), h('span', { key: 's', className: 'vw-badge' }, result.skill && result.skill.title ? result.skill.title : skillTitle)],
-        subtitle: `${modeLabel} · ${modelText}${modelText ? ' · ' : ''}${formatDuration(result.durationMs)}${totalTokens ? ` · ${formatNumber(totalTokens)} tokens` : ''}`,
+        title: [
+          h('span', { key: 't' }, studio ? '提示词预案预览' : '提示词优化结果'),
+          h('span', { key: 's', className: 'vw-badge' }, result.skill && result.skill.title ? result.skill.title : skillTitle),
+          h('span', { key: 'm', className: 'vw-badge vw-badge-muted' }, modeLabel),
+          studio ? h('span', { key: 'p', className: 'vw-badge' }, '待确认') : null,
+        ],
+        subtitle: `${expansionLabel} · ${modelText}${modelText ? ' · ' : ''}${formatDuration(result.durationMs)}${totalTokens ? ` · ${formatNumber(totalTokens)} tokens` : ''}`,
         onClose: busy ? null : onClose, busy,
-        footer: [
-          questions.length > 0 ? h('button', { key: 'regenerate', type: 'button', className: `vw-btn${answerCount > 0 ? ' vw-btn-primary' : ''}`, onClick: () => onRegenerate(answerPayload), disabled: busy || answerCount === 0, title: answerCount === 0 ? '请先选择一个选项或输入回答' : '把已填写的回答作为硬性约束重新生成' }, busy ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 12, height: 12 } }), '正在重新生成…'] : answerCount > 0 ? `按回答重新生成（${answerCount}）` : '按回答重新生成') : null,
-          h('button', { key: 'replace', type: 'button', className: `vw-btn${answerCount === 0 ? ' vw-btn-primary' : ''}`, onClick: onReplace, disabled: busy }, '替换输入框'),
-          h('button', { key: 'append', type: 'button', className: 'vw-btn', onClick: onAppend, disabled: busy }, '追加到末尾'),
-          h('button', { key: 'retry', type: 'button', className: 'vw-btn', onClick: onRetry, disabled: busy }, busy ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 12, height: 12 } }), '重新生成中…'] : '重新生成'),
-          h('button', { key: 'copy', type: 'button', className: 'vw-btn', onClick: onCopy, disabled: busy }, '复制'),
+        footer: studio ? [
+          h('button', { key: 'close', type: 'button', className: 'vw-btn vw-btn-ghost', onClick: onClose, disabled: busy }, '返回修改'),
+          h('button', { key: 'append', type: 'button', className: 'vw-btn', onClick: onAppend, disabled: busy }, isSheet ? '确认追加完整方案' : '确认追加提示词'),
+          h('button', { key: 'replace', type: 'button', className: 'vw-btn vw-btn-primary', onClick: onReplace, disabled: busy }, isSheet ? '确认填入完整方案' : '确认填入提示词'),
+        ] : [
           h('button', { key: 'close', type: 'button', className: 'vw-btn vw-btn-ghost', onClick: onClose, disabled: busy }, '关闭'),
+          h('button', { key: 'append', type: 'button', className: 'vw-btn', onClick: onAppend, disabled: busy }, isSheet ? '追加完整方案' : '追加提示词'),
+          h('button', { key: 'replace', type: 'button', className: 'vw-btn vw-btn-primary', onClick: onReplace, disabled: busy }, isSheet ? '替换为完整方案' : '替换为提示词'),
         ],
       }, h('div', null,
-        result.parseFallback ? h('div', { className: 'vw-error-box', style: { marginBottom: 12 } }, '模型没有返回约定的 JSON，下面按原文显示结果，结构化字段可能不完整。你可以重新生成。') : null,
-        result.truncated && !result.parseFallback ? h('div', { className: 'vw-error-box', style: { marginBottom: 12 } }, '模型输出达到上限，已保留完整返回的部分；建议重新生成，或把需求拆短后重试。') : null,
-        h('div', { className: 'vw-compare' },
-          h('div', { className: 'vw-pane' },
-            h('div', { className: 'vw-pane-head' }, h('span', null, '原文'), h('span', { className: 'vw-badge vw-badge-muted' }, `${String(result.original || draft || '').length} 字符`)),
-            h('pre', { className: 'vw-pane-body' }, result.original || draft || '')),
-          h('div', { className: 'vw-pane vw-pane-optimized' },
-            h('div', { className: 'vw-pane-head' }, h('span', null, '优化结果'), h('span', { className: 'vw-badge' }, '可直接使用')),
-            h('pre', { className: 'vw-pane-body' }, result.optimized),
-            h('div', { className: 'vw-pane-meta' },
-              result.anchors && result.anchors.length > 0 ? h('div', null,
-                h('div', { className: 'vw-block-title' }, '原意与硬性约束'),
-                h('ul', { className: 'vw-list' }, result.anchors.map((item, index) => h('li', { key: index }, item)))) : null,
-              result.defaults && result.defaults.length > 0 ? h('div', null,
-                h('div', { className: 'vw-block-title' }, 'AI 默认补全项（可替换，不代表你的原意）'),
-                h('div', { className: 'vw-defaults' }, result.defaults.map((item, index) => h('div', { key: index, className: 'vw-default' },
-                  h('span', { className: 'vw-default-key' }, `${item.item || '补全'}：`), h('span', null, item.value))))) : null,
-              previousAnswers.length > 0 ? h('div', null,
-                h('div', { className: 'vw-block-title' }, '本次已纳入的回答'),
-                previousAnswers.map((item, index) => h('div', { key: index, className: 'vw-answer-summary' }, `${item.question} → ${item.answer}`))) : null,
-              questions.length > 0 ? h('div', null,
-                h('div', { className: 'vw-block-title' }, `仍需确认（${questions.length}）`),
-                h('div', { className: 'vw-question-list' }, questions.map((item, index) => h('div', { key: index, className: 'vw-question-card' },
-                  h('div', { className: 'vw-question-text' }, item.question),
-                  item.options.length > 0 ? h('div', { className: 'vw-choice-row' }, item.options.map((option, optionIndex) => {
-                    const selected = responses[index] === option
-                    return h('button', {
-                      key: optionIndex, type: 'button', className: `vw-choice${selected ? ' vw-choice-active' : ''}`,
-                      'aria-pressed': selected, disabled: busy,
-                      onClick: () => setResponse(index, selected ? '' : option),
-                    }, option)
-                  })) : null,
-                  h('input', {
-                    type: 'text', className: 'vw-input vw-question-input', value: responses[index] || '',
-                    placeholder: item.options.length > 0 ? '或者输入你自己的回答…' : '输入你的回答…',
-                    disabled: busy, 'aria-label': `回答：${item.question}`,
-                    onChange: (event) => setResponse(index, event.target.value),
-                  })))),
-                h('div', { className: 'vw-small', style: { marginTop: 6 } }, answerCount > 0
-                  ? '选好或填好后，点下方「按回答重新生成」；新版结果仍会先显示在预览里，不会自动替换或发送。'
-                  : '直接点选项，或输入你自己的回答；只有点击「按回答重新生成」后才会把回答交给辅助模型。未回答的问题不会自动替你决定。')
-              ) : null))),
-        h('div', { className: 'vw-footnote' }, '提示词规则来自所选 Voyageur 技能的原文；优化不会自动发送消息，点击「替换输入框」或「追加到末尾」后仍需你确认发送。替换后 9 秒内可撤销，恢复为优化前的草稿。')))
+        h('div', { className: 'vw-result-bar' },
+          h('div', { className: 'vw-result-bar-left' },
+            h('span', { className: 'vw-result-bar-label' }, '输出类型'),
+            h('div', { className: 'vw-seg', role: 'group', 'aria-label': '输出类型' },
+              h('button', { type: 'button', className: `vw-seg-btn${!isSheet ? ' vw-seg-btn-active' : ''}`, 'aria-pressed': !isSheet, disabled: busy, onClick: () => { if (isSheet) onModeChange('simple') } }, '简单生图'),
+              h('button', { type: 'button', className: `vw-seg-btn${isSheet ? ' vw-seg-btn-active' : ''}`, 'aria-pressed': isSheet, disabled: busy, onClick: () => { if (!isSheet) onModeChange('sheet') } }, '完整设定表')),
+            h('span', { className: 'vw-small' }, isSheet ? '方案正文与生图提示词分开显示。' : '只生成可复制提示词，不展开设定表或验收清单。')),
+          h('button', { type: 'button', className: 'vw-btn vw-btn-sm', onClick: onRetry, disabled: busy }, busy ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 12, height: 12 } }), '重新生成中…'] : '重新生成')),
+        questions.length > 0 ? h('div', { className: 'vw-confirm-panel' },
+          h('div', { className: 'vw-confirm-head' },
+            h('div', { className: 'vw-confirm-title' }, `还需确认 ${questions.length} 项`),
+            h('span', { className: 'vw-badge' }, `${answerCount}/${questions.length} 已填写`)),
+          h('div', { className: 'vw-question-list' }, questions.map((item, index) => h('div', { key: index, className: 'vw-question-card' },
+            h('div', { className: 'vw-question-text' }, item.question),
+            item.options.length > 0 ? h('div', { className: 'vw-choice-row' }, item.options.map((option, optionIndex) => {
+              const selected = responses[index] === option
+              return h('button', {
+                key: optionIndex, type: 'button', className: `vw-choice${selected ? ' vw-choice-active' : ''}`,
+                'aria-pressed': selected, disabled: busy,
+                onClick: () => setResponse(index, selected ? '' : option),
+              }, option)
+            })) : null,
+            h('input', {
+              type: 'text', className: 'vw-input vw-question-input', value: responses[index] || '',
+              placeholder: item.options.length > 0 ? '或者输入你自己的回答…' : '输入你的回答…',
+              disabled: busy, 'aria-label': `回答：${item.question}`,
+              onChange: (event) => setResponse(index, event.target.value),
+            })))),
+          h('div', { className: 'vw-confirm-actions' },
+            h('span', { className: 'vw-small', style: { flex: '1 1 220px' } }, answerCount > 0
+              ? '点右侧按钮后，你的回答会作为已确认要求交给辅助模型，结果仍先显示在预览里。'
+              : '点选选项或自行填写；未回答的问题不会自动替你决定。'),
+            h('button', {
+              type: 'button', className: `vw-btn vw-btn-sm${answerCount > 0 ? ' vw-btn-primary' : ''}`,
+              onClick: () => onRegenerate(answerPayload), disabled: busy || answerCount === 0,
+              title: answerCount === 0 ? '请先选择一个选项或输入回答' : '把已填写的回答作为已确认要求重新生成',
+            }, busy ? '正在重新生成…' : answerCount > 0 ? `按回答重新生成（${answerCount}）` : '按回答重新生成'))) : null,
+        result.parseFallback ? h('div', { className: 'vw-error-box', style: { marginBottom: 10 } }, '模型没有返回约定的结构化结果，下面是原始返回。可以重新生成。') : null,
+        result.promptMetaLeak ? h('div', { className: 'vw-error-box', style: { marginBottom: 10 } }, '模型仍把部分任务说明混进了提示词区块；这通常不是可直接使用的纯提示词。建议重新生成，或切到「完整设定表」查看完整方案。') : null,
+        (result.partial || result.truncated) && !result.parseFallback ? h('div', { className: 'vw-error-box', style: { marginBottom: 10 } }, result.truncated ? '模型输出达到上限，已保留完整返回的部分；可重新生成，或在「完整设定表」模式下查看方案正文。' : '模型输出在中途结束，已保留完整返回的区块。') : null,
+        h('div', { className: 'vw-result-layout' },
+          h('div', { className: 'vw-side' },
+            h('div', { className: 'vw-side-card' },
+              h('div', { className: 'vw-block-title' }, `你的原文（${original.length} 字符）`),
+              h('div', { className: 'vw-side-text' }, original || '（无）')),
+            previousAnswers.length > 0 ? h('div', { className: 'vw-side-card vw-side-card-confirm' },
+              h('div', { className: 'vw-block-title' }, '你已确认的回答'),
+              h('div', { className: 'vw-answer-list' }, previousAnswers.map((item, index) => h('div', { key: index, className: 'vw-answer-item' },
+                h('div', { className: 'vw-answer-q' }, item.question || '问题'),
+                h('div', { className: 'vw-answer-a' }, `你的回答：${item.answer || ''}`))))) : null,
+            anchors.length > 0 ? h('div', { className: 'vw-side-card' },
+              h('div', { className: 'vw-block-title' }, '原文中的明确要求'),
+              h('ul', { className: 'vw-list' }, anchors.map((item, index) => h('li', { key: index }, item)))) : null,
+            defaults.length > 0 ? h('div', { className: 'vw-side-card' },
+              h('div', { className: 'vw-block-title' }, 'AI 默认补全项'),
+              h('div', { className: 'vw-small', style: { marginBottom: 6 } }, '这些是 AI 的建议，可替换，不属于你的原意。'),
+              h('div', { className: 'vw-defaults' }, defaults.map((item, index) => h('div', { key: index, className: 'vw-default' },
+                h('span', { className: 'vw-default-key' }, `${item.item || '补全'}：`), h('span', null, item.value))))) : null),
+          h('div', { className: 'vw-output' },
+            h('div', { className: 'vw-output-head' },
+              h('div', { className: 'vw-output-title' }, isSheet ? '完整设定表方案' : '生图提示词'),
+              h('button', { type: 'button', className: 'vw-btn vw-btn-sm', disabled: busy || !allText, onClick: () => copySection(allText, '全部结果') }, '复制全部')),
+            fallbackRaw ? promptCard('fallback', '模型原始返回', fallbackRaw, { badge: '未结构化' }) : null,
+            promptZh ? promptCard('zh', '中文提示词', promptZh, { primary: true }) : null,
+            promptEn ? promptCard('en', 'English Prompt', promptEn) : null,
+            negativePrompt ? promptCard('negative', '负面提示词', negativePrompt) : null,
+            keywords.length > 0 ? h('section', { key: 'keywords', className: 'vw-prompt-card' },
+              h('div', { className: 'vw-prompt-head' },
+                h('div', { className: 'vw-prompt-label' }, '形象关键词', h('span', { className: 'vw-badge vw-badge-muted' }, `${keywords.length} 个`)),
+                h('button', { type: 'button', className: 'vw-btn vw-btn-sm vw-btn-ghost', disabled: busy, onClick: () => copySection(keywords.join(' / '), '形象关键词') }, '复制')),
+              h('div', { className: 'vw-keywords' }, keywords.map((item, index) => h('span', { key: index, className: 'vw-keyword' }, item)))) : null,
+            documentText ? h('section', { key: 'document', className: 'vw-prompt-card' },
+              h('div', { className: 'vw-prompt-head' },
+                h('div', { className: 'vw-prompt-label' }, '完整方案正文', h('span', { className: 'vw-badge vw-badge-muted' }, '不属于生图提示词')),
+                h('button', { type: 'button', className: 'vw-btn vw-btn-sm vw-btn-ghost', disabled: busy, onClick: () => copySection(documentText, '完整方案正文') }, '复制方案')),
+              h('div', { className: 'vw-details' },
+                h('details', { open: true },
+                  h('summary', null, '展开 / 收起方案正文'),
+                  h('pre', { className: 'vw-prompt-body vw-prompt-body-doc', style: { padding: 0, marginTop: 8 } }, documentText)))) : null,
+            !hasStructured && !fallbackRaw ? h('div', { className: 'vw-empty' }, '模型没有返回可显示的内容，请重新生成。') : null)),
+        h('div', { className: 'vw-footnote' }, studio
+          ? (isSheet
+            ? '当前只是预案预览，尚未写入输入框。点「确认填入完整方案」或「确认追加完整方案」后才会回到会话并写入；不会自动发送，写入后 9 秒内可撤销。'
+            : '当前只是预案预览，尚未写入输入框。点「确认填入提示词」或「确认追加提示词」后才会回到会话并写入；不会自动发送，写入后 9 秒内可撤销。')
+          : (isSheet
+            ? '完整设定表模式下，替换/追加只写入「完整方案正文」，方便交给后续 AI；方案正文不是生图提示词。输入框不会自动发送，替换后 9 秒内可撤销。'
+            : '简单生图模式下，替换/追加只写入纯生图提示词，不会把原文、方案或确认记录一起塞进去。输入框不会自动发送，替换后 9 秒内可撤销。'))))
     }
 
     function ClarifyDialog({ clarify, busy, activeRequest, onPick, onClose }) {
@@ -690,14 +1181,14 @@ window.__ModuleLoader__.load({
         subtitle: clarify.question || '这个需求比较短或比较模糊，请选择一个技能来处理。',
         onClose: busy ? null : onClose, busy,
       }, h('div', null,
-        busy ? h('div', { className: 'vw-loading' }, h('span', { className: 'vw-spinner' }), h('div', null, h('div', { className: 'vw-loading-title' }, '正在用所选技能生成优化结果…'), h('div', { className: 'vw-loading-sub' }, '这次会按技能原文补全骨架，输入框原文不会被改动。'))) : null,
+        busy ? h('div', { className: 'vw-loading' }, h('span', { className: 'vw-spinner' }), h('div', null, h('div', { className: 'vw-loading-title' }, '正在用所选技能生成优化结果…'), h('div', { className: 'vw-loading-sub' }, '结果先显示在预览中，输入框原文不会被改动。'))) : null,
         h('div', { className: 'vw-small', style: { marginTop: 2 } }, '如果你只是想让文字变整齐，可以选择「通用整理」；不确定就选一个最接近的，之后可以重新生成。'),
         h('div', { className: 'vw-options' },
           (clarify.options || []).map((option) => h('button', {
             key: option.skill, type: 'button', className: 'vw-option', disabled: busy,
             onClick: () => onPick(option),
           }, h('span', { className: 'vw-option-title' }, option.label || option.skill), option.description ? h('span', { className: 'vw-option-desc' }, option.description) : null))),
-        h('div', { className: 'vw-footnote' }, '原文已保留。选择技能后会调用辅助模型，结果先显示在对比窗口中，只有你确认后才会回填输入框。')))
+        h('div', { className: 'vw-footnote' }, '原文已保留。选择技能后会调用辅助模型，结果先显示在预览窗口中，只有你确认后才会回填输入框。')))
     }
 
     function InputOverlay({ sessionId, inputActions, useInput }) {
@@ -715,21 +1206,30 @@ window.__ModuleLoader__.load({
       const saveDialog = rawSave && rawSave.sessionId === sessionId ? rawSave : null
       const busy = busyAll && busySession === sessionId
       const applying = (text) => { inputActions.setDraft(text); inputActions.persistDraft() }
+      const resultText = () => {
+        if (!result) return ''
+        if (result.outputMode === 'sheet') return result.document || result.promptZh || result.optimized || ''
+        return result.promptZh || result.optimized || ''
+      }
       const closeResult = () => { if (!busy) store.set({ result: null }) }
       const replace = () => {
         if (!result) return
         const previous = draft
-        applying(result.optimized)
+        const text = resultText()
+        if (!text) { showToast('error', '没有可替换的内容，请重新生成。'); return }
+        applying(text)
         store.set({ result: null })
-        showToast('success', '已替换输入框内容', { sessionId, previous, applied: result.optimized })
+        showToast('success', result.outputMode === 'sheet' ? '已替换为完整方案' : '已替换输入框内容', { sessionId, previous, applied: text })
       }
       const append = () => {
         if (!result) return
         const previous = draft
-        const next = draft.trim() ? `${draft.replace(/\s+$/, '')}\n\n${result.optimized}` : result.optimized
+        const text = resultText()
+        if (!text) { showToast('error', '没有可追加的内容，请重新生成。'); return }
+        const next = draft.trim() ? `${draft.replace(/\s+$/, '')}\n\n${text}` : text
         applying(next)
         store.set({ result: null })
-        showToast('success', '已追加到输入框末尾', { sessionId, previous, applied: next })
+        showToast('success', result.outputMode === 'sheet' ? '已追加完整方案' : '已追加到输入框末尾', { sessionId, previous, applied: next })
       }
       const retry = () => {
         if (!result || busy) return
@@ -737,23 +1237,20 @@ window.__ModuleLoader__.load({
       }
       const regenerateWithAnswers = (answers) => {
         if (!result || busy) return
-        const merged = []
-        for (const item of [...(result.request.answers || []), ...(Array.isArray(answers) ? answers : [])]) {
-          if (!item || typeof item.question !== 'string' || typeof item.answer !== 'string') continue
-          const question = item.question.trim()
-          const answer = item.answer.trim()
-          if (!question || !answer) continue
-          const existing = merged.findIndex((entry) => entry.question === question)
-          if (existing >= 0) merged[existing] = { question, answer }
-          else merged.push({ question, answer })
-        }
+        const merged = mergeAnswers(result.request.answers, answers)
         if (merged.length === 0) return
         runOptimize({ ...result.request, answers: merged, sessionId, inputActions, keepResult: true })
       }
-      const copy = async () => {
+      const copy = async (text, label) => {
         if (!result) return
-        try { await copyText(result.optimized); showToast('success', '已复制优化结果') }
+        const value = typeof text === 'string' && text ? text : result.optimized
+        try { await copyText(value); showToast('success', label ? `已复制${label}` : '已复制优化结果') }
         catch { showToast('error', '复制失败，请手动选择文本复制') }
+      }
+      const changeMode = (outputMode) => {
+        if (!result || busy || result.outputMode === outputMode) return
+        store.set({ outputMode })
+        runOptimize({ ...result.request, outputMode, sessionId, inputActions, keepResult: true })
       }
       const pickSkill = (option) => {
         if (!clarify || busy) return
@@ -798,7 +1295,7 @@ window.__ModuleLoader__.load({
           h('div', null,
             h('div', { className: 'vw-loading-title' }, activeRequest && activeRequest.skill && activeRequest.skill !== 'auto' ? `正在按 ${activeRequest.skill} 的规则生成…` : '正在判断适用技能并生成优化结果…'),
             h('div', { className: 'vw-loading-sub' }, '只读取你输入框中的草稿。完成前不会改动输入框，也不会自动发送消息。')))) : null,
-        result ? h(ResultDialog, { result, busy, draft, onClose: closeResult, onReplace: replace, onAppend: append, onRetry: retry, onCopy: copy, onRegenerate: regenerateWithAnswers }) : null,
+        result ? h(ResultDialog, { result, busy, draft, onClose: closeResult, onReplace: replace, onAppend: append, onRetry: retry, onCopy: copy, onRegenerate: regenerateWithAnswers, onModeChange: changeMode }) : null,
         clarify ? h(ClarifyDialog, { clarify, busy, activeRequest, onPick: pickSkill, onClose: closeClarify }) : null,
         picker ? h(TemplatePicker, {
           picker, draft, onClose: closePicker, onInject: pickerInject, onOptimize: pickerOptimize, onSaveCurrent: pickerSave,
@@ -834,15 +1331,198 @@ window.__ModuleLoader__.load({
       }
     }
 
+    function BackgroundDialog({ backgrounds, onClose, onChoose, onUpload, onDelete }) {
+      const busy = Boolean(backgrounds.busy)
+      const items = Array.isArray(backgrounds.items) ? backgrounds.items : []
+      const error = backgrounds.error || ''
+      const onChangeFile = (event) => {
+        const file = event.target.files && event.target.files[0]
+        event.target.value = ''
+        if (file) onUpload(file)
+      }
+      return h(Modal, {
+        title: '工坊背景',
+        subtitle: '选一张内置国风山水，或导入自己的图片。背景保存在本机 DSH 插件存储中，只作用于提示词工坊。',
+        onClose: busy ? null : onClose,
+        busy,
+        zIndex: 10040,
+        footer: h('button', { type: 'button', className: 'vw-btn', onClick: onClose, disabled: busy }, '关闭'),
+      },
+        error ? h('div', { className: 'vw-error-box', style: { marginBottom: 12 } }, error) : null,
+        h('div', { className: 'vw-bg-grid' },
+          items.map((item) => {
+            const selected = item.id === backgrounds.current
+            return h('div', { key: item.id, className: 'vw-bg-card', 'data-selected': selected ? 'true' : 'false' },
+              h('button', {
+                type: 'button',
+                className: 'vw-bg-card-main',
+                disabled: busy,
+                'aria-pressed': selected,
+                'aria-label': `使用背景：${item.name}${selected ? '（当前）' : ''}`,
+                onClick: () => onChoose(item),
+              },
+                h('span', { className: 'vw-bg-thumb', style: { backgroundImage: `url("${item.url}")` }, 'aria-hidden': 'true' }),
+                h('span', { className: 'vw-bg-name' }, item.name),
+                h('span', { className: 'vw-bg-meta' },
+                  h('span', null, item.builtin ? '内置背景' : '我的图片'),
+                  h('span', null, selected ? '使用中' : '点击使用'))),
+              item.builtin ? null : h('button', {
+                type: 'button',
+                className: 'vw-bg-remove',
+                disabled: busy,
+                'aria-label': `删除自定义背景：${item.name}`,
+                onClick: () => onDelete(item),
+              }, '移除'))
+          })),
+        h('label', {
+          className: 'vw-bg-upload',
+          'data-disabled': busy ? 'true' : 'false',
+        },
+          h('input', {
+            type: 'file',
+            className: 'vw-sr-only',
+            accept: 'image/jpeg,image/png,image/webp,image/gif',
+            disabled: busy,
+            'aria-label': '导入自定义背景图片',
+            onChange: onChangeFile,
+          }),
+          h('span', { className: 'vw-bg-upload-plus', 'aria-hidden': 'true' }, '＋'),
+          h('span', null,
+            h('span', { className: 'vw-bg-upload-title' }, busy ? '正在处理背景…' : '导入自己的图片作为背景'),
+            h('span', { className: 'vw-small' }, 'JPG / PNG / WebP / GIF · 最大 5MB · 导入后立即切换'))),
+        h('div', { className: 'vw-small vw-bg-dialog-note' }, '自定义背景只保存在这台电脑的 DSH 存储目录中，不会上传到 GitHub，也不会同步给其他用户。最多可保存 12 张。'))
+    }
+
     function MainPanel({ getLayout }) {
       const library = useStore((s) => s.library)
       const stats = useStore((s) => s.stats)
       const statsError = useStore((s) => s.statsError)
+      const studio = useStore((s) => s.studio)
+      const backgrounds = useStore((s) => s.backgrounds)
       const [editor, setEditor] = useState(null)
+      const [backgroundDialog, setBackgroundDialog] = useState(false)
       useEffect(() => {
         ensureLibrary().catch(() => {})
         loadStats()
+        loadBackgrounds().catch(() => {})
       }, [])
+      const activeBackground = (backgrounds.items || []).find((item) => item.id === backgrounds.current) || {
+        id: 'snow', name: '雪霁松岚', tone: 'light', builtin: true,
+        url: `${API}/backgrounds/file?id=snow`,
+      }
+      const openBackgroundDialog = () => {
+        setBackgroundDialog(true)
+        setBackgrounds({ error: '' })
+        if (!backgrounds.items.length) loadBackgrounds().catch(() => {})
+      }
+      const chooseBackground = async (item) => {
+        const ok = await chooseWorkshopBackground(item.id)
+        if (ok) setBackgroundDialog(false)
+      }
+      const uploadBackground = async (file) => {
+        const ok = await uploadWorkshopBackground(file)
+        if (ok) setBackgroundDialog(false)
+      }
+      const removeBackground = async (item) => { await deleteWorkshopBackground(item) }
+      const changeStudioText = (value) => {
+        const current = store.state.studio
+        const hasOutput = Boolean(current.result || current.clarify || current.error)
+        setStudio({
+          text: value,
+          ...(hasOutput ? { result: null, request: null, clarify: null, error: '', showResult: false } : {}),
+        })
+      }
+      const changeStudioMode = (value) => {
+        const current = store.state.studio
+        const hasOutput = Boolean(current.result || current.clarify || current.error)
+        setStudio({
+          outputMode: value,
+          ...(hasOutput ? { result: null, request: null, clarify: null, error: '', showResult: false } : {}),
+        })
+      }
+      const startStudio = () => {
+        const current = store.state.studio
+        if (current.busy) return
+        const text = String(current.text || '').trim()
+        if (!text) {
+          showToast('error', '请先在工坊里输入一句需求或草稿。')
+          return
+        }
+        if (text.length > 12000) {
+          showToast('error', '输入内容过长（最多 12000 字符）。')
+          return
+        }
+        runStudioOptimize({ text, skill: 'auto', outputMode: current.outputMode })
+      }
+      const closeStudioResult = () => setStudio({ showResult: false })
+      const viewStudioResult = () => {
+        if (store.state.studio.result) setStudio({ showResult: true })
+      }
+      const clearStudioResult = () => setStudio({ result: null, request: null, showResult: false, error: '' })
+      const retryStudioResult = () => {
+        const current = store.state.studio
+        if (!current.result || current.busy) return
+        runStudioOptimize({ ...current.result.request, keepResult: true })
+      }
+      const regenerateStudioResult = (answers) => {
+        const current = store.state.studio
+        if (!current.result || current.busy) return
+        const merged = mergeAnswers(current.result.request.answers, answers)
+        if (merged.length === 0) return
+        runStudioOptimize({ ...current.result.request, answers: merged, keepResult: true })
+      }
+      const changeStudioResultMode = (outputMode) => {
+        const current = store.state.studio
+        if (!current.result || current.busy || current.result.outputMode === outputMode) return
+        setStudio({ outputMode })
+        runStudioOptimize({ ...current.result.request, outputMode, keepResult: true })
+      }
+      const pickStudioSkill = (option) => {
+        const current = store.state.studio
+        if (!current.clarify || current.busy) return
+        runStudioOptimize({ ...current.clarify.request, skill: option.skill, keepClarify: true })
+      }
+      const closeStudioClarify = () => {
+        if (!store.state.studio.busy) setStudio({ clarify: null })
+      }
+      const copyStudio = async (text, label) => {
+        const current = store.state.studio
+        const value = typeof text === 'string' && text ? text : current.result ? current.result.optimized || '' : ''
+        try {
+          await copyText(value)
+          showToast('success', label ? `已复制${label}` : '已复制预案')
+        } catch {
+          showToast('error', '复制失败，请手动选择文本复制')
+        }
+      }
+      const confirmStudio = (append) => {
+        const current = store.state.studio
+        const result = current.result
+        if (!result) return
+        const isSheet = result.outputMode === 'sheet'
+        const content = isSheet
+          ? String(result.document || result.promptZh || result.optimized || '').trim()
+          : String(result.promptZh || result.optimized || '').trim()
+        if (!content) {
+          showToast('error', '没有可填入的内容，请重新生成预案。')
+          return
+        }
+        const layout = getLayout ? getLayout() : null
+        if (!layout) {
+          showToast('error', '无法切换回会话，预案尚未写入输入框；请先复制或稍后重试。')
+          return
+        }
+        store.set({
+          pending: {
+            type: 'fill',
+            content,
+            append: Boolean(append),
+            label: isSheet ? '完整方案' : '提示词',
+          },
+        })
+        setStudio({ result: null, request: null, clarify: null, showResult: false, error: '' })
+        layout.selectPanel(null)
+      }
       const queue = (action, template) => {
         if (action === 'inject') {
           store.set({ pending: { type: 'inject', content: template.content, templateId: template.id, templateName: template.title || template.name || '' } })
@@ -864,17 +1544,82 @@ window.__ModuleLoader__.load({
       const totalTokens = (s.tokensIn || 0) + (s.tokensOut || 0)
       const snapshot = library && library.snapshot
       const snapshotText = snapshot && snapshot.fetchedAt ? snapshot.fetchedAt.replace('T', ' ').replace(/\+\d\d:\d\d$/, '') : '内置快照'
-      return h('div', { className: 'vw-page', 'data-voyageur-workshop': 'page' },
+      return h('div', {
+        className: 'vw-page',
+        'data-voyageur-workshop': 'page',
+        'data-bg-tone': activeBackground.tone || 'light',
+        'data-bg-custom': activeBackground.builtin === false ? 'true' : 'false',
+        style: { '--vw-bg-url': `url("${activeBackground.url}")` },
+      },
         h('div', { className: 'vw-page-inner' },
           h('div', { className: 'vw-hero' },
-            h('div', { className: 'vw-hero-kicker' }, 'VOYAGEUR · PROMPT WORKSHOP'),
+            h('div', { className: 'vw-hero-top' },
+              h('div', { className: 'vw-hero-kicker' }, 'VOYAGEUR · PROMPT WORKSHOP'),
+              h('button', {
+                type: 'button',
+                className: 'vw-bg-trigger',
+                title: '切换内置背景，或导入自己的图片作为背景',
+                onClick: openBackgroundDialog,
+              },
+                h('span', { className: 'vw-bg-trigger-swatch', style: { backgroundImage: `url("${activeBackground.url}")` }, 'aria-hidden': 'true' }),
+                h('span', null, '更换背景'),
+                h('span', { className: 'vw-bg-trigger-name' }, activeBackground.name || '雪霁松岚'))),
             h('div', { className: 'vw-hero-title' }, h('span', { className: 'vw-hero-star', 'aria-hidden': 'true' }, '✦'), 'Voyageur 提示词工坊'),
-            h('div', { className: 'vw-hero-desc' }, '把你已有的 Voyageur 技能与提示词卡，接到 DSH 输入框里：一句话也能扩写成可执行的提示词，长草稿只整理结构不改原意。规则来自技能原文，结果由你确认后再回填。'),
+            h('div', { className: 'vw-hero-desc' }, '在工坊里输入需求直接生成提示词预案，也可以在 DSH 输入框旁一键优化。简单生图与完整设定表分开，中英提示词分开展示；规则来自技能原文，确认前不会改动输入框，也不会自动发送。'),
             h('div', { className: 'vw-hero-meta' },
               h('span', { className: 'vw-badge' }, `${skillsCount} 个技能入口`),
               h('span', { className: 'vw-badge' }, `${cardsCount} 张提示词卡`),
               h('span', { className: 'vw-badge vw-badge-muted' }, `内容快照 ${snapshotText}`),
-              h('span', { className: 'vw-badge vw-badge-muted' }, 'v0.2.1'))),
+              h('span', { className: 'vw-badge vw-badge-muted' }, 'v0.2.2'))),
+          h('div', { className: 'vw-studio-card', 'data-voyageur-workshop': 'studio' },
+            h('div', { className: 'vw-studio-head' },
+              h('div', null,
+                h('div', { className: 'vw-studio-title' }, '直接生成提示词预案'),
+                h('div', { className: 'vw-studio-sub' }, '在工坊里输入需求并选择输出类型，先生成预案。预案不会自动发送；只有你点确认，才会回到会话并填入输入框。')),
+              studio.busy ? h('span', { className: 'vw-badge' }, '正在生成预案…') : null),
+            h('textarea', {
+              className: 'vw-textarea vw-studio-input',
+              value: studio.text,
+              placeholder: '例如：一个动漫女性角色，站在雪地里… 也可以粘贴很长的草稿',
+              onChange: (event) => changeStudioText(event.target.value),
+              disabled: studio.busy,
+              rows: 3,
+              'aria-label': '要生成的提示词需求',
+            }),
+            h('div', { className: 'vw-studio-bar' },
+              h('div', { className: 'vw-studio-mode' },
+                h('span', { className: 'vw-label' }, '输出类型'),
+                h('select', {
+                  className: 'vw-select',
+                  value: studio.outputMode,
+                  disabled: studio.busy,
+                  'aria-label': '工坊输出类型',
+                  onChange: (event) => changeStudioMode(event.target.value),
+                },
+                  h('option', { value: 'auto' }, '自动判断'),
+                  h('option', { value: 'simple' }, '简单生图提示词'),
+                  h('option', { value: 'sheet' }, '完整设定表方案')),
+                h('span', { className: 'vw-small' }, studio.outputMode === 'sheet'
+                  ? '生成完整方案正文，并单独附生图提示词。'
+                  : studio.outputMode === 'simple'
+                    ? '只生成可直接复制的中文 / 英文生图提示词。'
+                    : '按需求自动选择简单生图或完整设定表。')),
+              h('div', { className: 'vw-studio-actions' },
+                h('button', {
+                  type: 'button',
+                  className: 'vw-btn vw-btn-primary',
+                  onClick: startStudio,
+                  disabled: studio.busy || !studio.text.trim() || studio.text.length > 12000,
+                }, studio.busy
+                  ? [h('span', { key: 'sp', className: 'vw-spinner', style: { width: 13, height: 13 } }), '正在生成预案…']
+                  : '生成预案'))),
+            studio.error ? h('div', { className: 'vw-error-box vw-studio-error' }, studio.error) : null,
+            h('div', { className: 'vw-small', style: { marginTop: 8 } }, `输入 ${studio.text.length} / 12000 字符 · 先生成预案，确认前不会改动输入框，也不会自动发送。`),
+            studio.result && !studio.showResult ? h('div', { className: 'vw-studio-pending' },
+              h('div', null, `上次生成的${studio.result.outputMode === 'sheet' ? '完整设定表' : '简单生图'}预案还在，尚未写入输入框。`),
+              h('div', { className: 'vw-studio-actions' },
+                h('button', { type: 'button', className: 'vw-btn vw-btn-sm', onClick: viewStudioResult, disabled: studio.busy }, '查看预案'),
+                h('button', { type: 'button', className: 'vw-btn vw-btn-sm vw-btn-ghost', onClick: clearStudioResult, disabled: studio.busy }, '清空'))) : null),
           h('div', { className: 'vw-stats' },
             h('div', { className: 'vw-stat' }, h('div', { className: 'vw-stat-value' }, formatNumber(s.optimizations)), h('div', { className: 'vw-stat-label' }, '提示词优化次数')),
             h('div', { className: 'vw-stat' }, h('div', { className: 'vw-stat-value' }, formatNumber(s.templateUses)), h('div', { className: 'vw-stat-label' }, '模板使用次数')),
@@ -887,20 +1632,42 @@ window.__ModuleLoader__.load({
                 h('div', { className: 'vw-panel-title' }, '模板库'),
                 h('div', { className: 'vw-small', style: { marginTop: 3 } }, '点击「注入」回到输入框；点击「优化」把当前草稿交给对应技能生成候选结果。')),
               h('div', { className: 'vw-panel-actions' },
-                h('button', { type: 'button', className: 'vw-btn vw-btn-sm', onClick: () => loadStats().catch(() => {}) }, '刷新统计'),
-                h('button', { type: 'button', className: 'vw-btn vw-btn-sm', onClick: () => {
-                  const layout = getLayout ? getLayout() : null
-                  if (layout) layout.selectPanel('dsh-context')
-                  else showToast('error', '未找到上下文洞察插件（dsh-context）')
-                } }, '打开上下文洞察 →'))),
+                h('button', { type: 'button', className: 'vw-btn vw-btn-sm', onClick: () => loadStats().catch(() => {}) }, '刷新统计'))),
             h(TemplateBrowser, {
               onInject: (template) => queue('inject', template),
               onOptimize: (template) => queue('optimize', template),
               onEdit: openEditor, onDelete: deleteUserTemplate, onDuplicate: duplicateUserTemplate,
               onNew: () => setEditor({ id: '', name: '', content: '' }),
             }),
-            h('div', { className: 'vw-footnote' }, '轻量统计只记录本插件自己的优化次数、模板使用次数、辅助模型 tokens 和平均耗时；完整的上下文、工具调用与费用洞察继续由已安装的 dsh-context 提供。模板和统计只保存在 DSH 主机侧插件存储目录中，不写入浏览器 localStorage。')),
+            h('div', { className: 'vw-footnote' }, '轻量统计只记录本插件自己的优化次数、模板使用次数、辅助模型 tokens 和平均耗时。模板和统计只保存在 DSH 主机侧插件存储目录中，不写入浏览器 localStorage。')),
+          studio.showResult && studio.result ? h(ResultDialog, {
+            result: studio.result,
+            busy: studio.busy,
+            draft: studio.result.original || studio.text,
+            surface: 'studio',
+            onClose: closeStudioResult,
+            onReplace: () => confirmStudio(false),
+            onAppend: () => confirmStudio(true),
+            onRetry: retryStudioResult,
+            onCopy: copyStudio,
+            onRegenerate: regenerateStudioResult,
+            onModeChange: changeStudioResultMode,
+          }) : null,
+          studio.clarify ? h(ClarifyDialog, {
+            clarify: studio.clarify,
+            busy: studio.busy,
+            activeRequest: studio.activeRequest,
+            onPick: pickStudioSkill,
+            onClose: closeStudioClarify,
+          }) : null,
           editor ? h(SaveTemplateDialog, { initial: editor, onClose: () => setEditor(null) }) : null,
+          backgroundDialog ? h(BackgroundDialog, {
+            backgrounds,
+            onClose: () => { if (!store.state.backgrounds.busy) setBackgroundDialog(false) },
+            onChoose: chooseBackground,
+            onUpload: uploadBackground,
+            onDelete: removeBackground,
+          }) : null,
           h(ToastHost, { simple: true })))
     }
 

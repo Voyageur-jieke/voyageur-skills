@@ -1,8 +1,8 @@
 {
   "name": "dsh-voyageur-skills",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "private": true,
-  "description": "Voyageur Skills as DSH runtime skills (zh/en), a built-in library of 73 bilingual prompt cards, and the Voyageur Prompt Workshop for one-click prompt optimization and templates.",
+  "description": "Voyageur Skills as DSH runtime skills (zh/en), a built-in library of 73 bilingual prompt cards, and the Voyageur Prompt Workshop for simple-prompt or full-sheet optimization, clarifications, and templates.",
   "license": "MIT",
   "type": "module",
   "icon": "icon.svg",

@@ -3,13 +3,26 @@
 // auxiliary LLM call used by the composer button. The client UI only displays
 // what this module returns and never talks to a model directly.
 import {
-  existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync,
+  existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, unlinkSync, writeFileSync,
 } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { randomUUID } from 'node:crypto'
 
 export const API_PREFIX = '/voyageur-workshop/api'
+
+// Built-in workshop backdrops. Files live under assets/backgrounds/ and are
+// streamed by the host so the client never needs a public asset URL.
+export const BUILTIN_BACKGROUNDS = [
+  { id: 'snow', name: '雪霁松岚', tone: 'light', file: 'snow.jpg', mime: 'image/jpeg' },
+  { id: 'mist', name: '云岚剑影', tone: 'light', file: 'mist.jpg', mime: 'image/jpeg' },
+  { id: 'night', name: '月夜灯汀', tone: 'dark', file: 'night.jpg', mime: 'image/jpeg' },
+]
+export const BACKGROUND_MIME = {
+  'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp', 'image/gif': 'gif',
+}
+export const MAX_BACKGROUND_BYTES = 5 * 1024 * 1024
+export const MAX_CUSTOM_BACKGROUNDS = 12
 
 export const SKILL_INFO = {
   'original-visual-creation': {
@@ -247,17 +260,45 @@ function pickReferenceCards(cards, skill, text, language, limit = 2) {
   return scored.slice(0, limit).map((entry) => entry.card)
 }
 
-export function buildOptimizerSystem({ skillEntry, skill, referenceCards, language, mode, threshold }) {
+export const OUTPUT_MODES = ['auto', 'simple', 'sheet']
+
+function normalizeOutputMode(value) {
+  const candidate = typeof value === 'string' ? value.trim().toLowerCase() : 'auto'
+  if (OUTPUT_MODES.includes(candidate)) return candidate
+  throw Object.assign(new Error('outputMode 只能是 auto、simple 或 sheet'), { status: 400 })
+}
+
+const FULL_SCHEME_TERMS = /(?:角色|人物|场景|武器|卡牌|视频)?设定表|三视图|完整设定|整套设定|完整方案|派生板块|表情\s*(?:8|八)|动作\s*(?:6|六)|服装拆解|多视图|角色卡|分镜|时间轴|storyboard|timeline|character\s+sheet|turnaround|full\s+sheet/i
+const NEGATED_FULL_REQUEST = /(?:不要|不用|不需要|无需|别)[^。；\n]{0,24}(?:设定表|三视图|完整设定|完整方案|整套设定|派生板块|表情\s*(?:8|八)|动作\s*(?:6|六)|服装拆解|多视图|分镜|时间轴|storyboard|character\s+sheet|turnaround)/i
+
+export function resolveOutputMode(requested, skill, rawText) {
+  const mode = requested === 'simple' || requested === 'sheet' ? requested : 'auto'
+  if (mode !== 'auto') return mode
+  // Video always keeps the full timeline storyboard unless the user explicitly
+  // asks for simple mode. The default for everything else is a simple prompt;
+  // full skill documents only happen on an explicit full-sheet request.
+  if (skill === 'voyageur-video-director') return 'sheet'
+  const text = String(rawText || '')
+  if (FULL_SCHEME_TERMS.test(text) && !NEGATED_FULL_REQUEST.test(text)) return 'sheet'
+  return 'simple'
+}
+
+export function buildOptimizerSystem({ skillEntry, skill, referenceCards, language, mode, threshold, outputMode = 'simple' }) {
   const zh = language !== 'en'
+  const simple = outputMode !== 'sheet'
   const lines = []
   if (zh) {
-    lines.push('你是 Voyageur 提示词工坊的提示词改写器。你只负责把用户的草稿整理、补全为可直接用于创作或交给其他 AI 使用的提示词。不要执行创作任务本身，不要声称已经生成图片或视频，不要编造参考来源，不要照抄示例卡的主体内容。')
+    lines.push('你是 Voyageur 提示词工坊的提示词整理器。你只负责把用户的草稿和已确认回答整理为清晰、可直接使用的提示词或完整技能方案。不要执行创作任务本身，不要声称已经生成图片或视频，不要编造参考来源，不要照抄示例卡的主体内容。')
     lines.push('')
     if (skillEntry && skill !== 'generic') {
-      lines.push('【必须遵守的 Voyageur Skill 原文】')
+      lines.push('【所选 Voyageur Skill 原文（作为规则与知识参考）】')
       lines.push(skillEntry.content)
       lines.push('')
-      lines.push(`以上是 ${skill} 技能的规则正本。输出必须遵循它，不要另写一套与之冲突的规则；Skill 中的时间轴、分镜、字段、检查清单或默认值按原文执行。`)
+      if (simple) {
+        lines.push(`以上是 ${skill} 技能的规则正本。当前是“简单生图提示词”模式：只借用该 Skill 对术语、画面要素和风格的理解来整理提示词；不要输出该 Skill 要求的整套角色设定表、三视图、派生板块、任务说明或验收清单。Skill 的结构要求仅用于理解，不要搬进 promptZh/promptEn。`)
+      } else {
+        lines.push(`以上是 ${skill} 技能的规则正本。当前是“完整设定表／方案”模式：document 必须完整遵循 ${skill} 的结构、字段、时间轴/分镜、派生板块与验收要求，不要另写一套冲突规则；promptZh / promptEn / negativePrompt / keywords 只保留可直接使用的提示词块，不能把 document 原文、Skill 原文或验收清单一并塞进这些字段。`)
+      }
     } else {
       lines.push('【模式：通用整理】没有指定 Voyageur Skill。只做通用结构整理，不套用任何未指定的创作规则。')
     }
@@ -271,31 +312,51 @@ export function buildOptimizerSystem({ skillEntry, skill, referenceCards, langua
       lines.push('')
     }
     lines.push('【本次改写规则】')
-    if (mode === 'expand') {
-      lines.push(`用户输入很短（不超过 ${threshold} 个字符），请按所选 Skill 的规则做骨架扩写：补全必要的风格、题材、配色、镜头、环境、输出格式等骨架信息。未指定的具体内容只能作为“AI 默认补全项”，让用户可替换，不得伪装成用户已经确定的事实。`)
+    if (simple) {
+      lines.push('输出模式：简单生图提示词。只输出用户原文和已确认回答中明确写出的画面内容，不得自行补全人物设定、姓名、年龄、服装、配色、背景、画风、镜头、画幅、光效或负面提示词；用户没有写的就保持未指定。')
+      lines.push('只把已有内容整理成通顺、精简、可直接用于生图的提示词。不要调用完整角色设定表流程，不要输出【任务】【身份卡】【主立绘】【脸部设计强辨识点】【派生板块】【服装拆解】【核心武器】【配色卡】【验收顺序】【检查清单】等完整方案板块，也不要写三视图、表情或分镜要求。')
+      lines.push('promptZh / promptEn / negativePrompt 只写画面描述本身；不得出现“【任务】”“【验收顺序】”“可替换”“默认补全”“Skill”“以下是提示词”“可直接使用”等元说明。不要把中文、英文和负面提示词混写成一段。')
+      lines.push('若缺少会明显影响结果的信息（例如画风、画面比例、景别），可在 questions 中最多问 3 个关键问题，并给出简短可点选项；不要替用户做决定。defaults 必须是空数组 []，document 必须是空字符串 ""。')
+      if (mode === 'organize') lines.push('原文较长时只做精简与结构整理，不改变原意，不新增任何设定；不要因为整理而删掉用户写明的硬性约束。')
     } else {
-      lines.push('用户输入较长或已有明确约束。只整理结构、补全输出格式与验收标准，不改变原意，不新增角色设定、画面设定或需求；无法确定的信息放进 questions 或作为明确的待确认项，不要自行编造。')
+      lines.push('输出模式：完整设定表／方案。按所选 Skill 的完整规则生成 document，可按 Skill 要求包含任务说明、身份/设定栏、派生板块、交付与验收等；document 是给后续 AI 或人执行的任务书，不是单张生图提示词。')
+      lines.push('promptZh / promptEn / negativePrompt / keywords 是独立提取的最终生图或视频提示词块，只写提示词本身；不得把【任务】【身份卡】【主立绘】【验收顺序】、任务书正文、Skill 原文、“可替换”标注或“默认补全”说明写进这些字段。')
+      if (mode === 'expand') {
+        lines.push(`用户输入很短（不超过 ${threshold} 个字符），请按所选 Skill 的规则做完整骨架扩写，并把未指定的具体设定写入 defaults，让用户知道哪些是 AI 默认补全、可直接替换。`)
+      } else {
+        lines.push('用户输入较长或已有明确约束。完整按 Skill 整理 document 的结构，不改变原意，不新增角色设定、画面设定或需求；defaults 仅列出 Skill 所要求且用户未指定的占位项，没有则为空数组。')
+      }
     }
     lines.push('必须保留用户原文中的主体、动作、数量、时长、比例等硬性约束；视频类需求的总时长和分段时长必须严格符合用户要求及 Skill 规则。')
     lines.push('只有在答案会明显影响生成结果、且无法从用户原文推断时才提问；最多 4 个，只问最关键的不确定项。每个问题尽量给出 2 到 4 个简短、互斥、可直接点选的选项；开放问题可给空数组，由用户自行输入。不要把纯风格偏好或低影响细节都变成问题，也不要用问题代替合理补全。')
-    lines.push('如果提供了【用户已确认的回答】，这些回答等同于用户原文中的硬性约束：必须据此改写 optimized 和 defaults，且已回答的问题不得再次出现在 questions 中。')
+    lines.push('如果提供了【用户已确认的回答】，这些回答等同于用户原文中的硬性约束：必须据此改写 promptZh / promptEn / negativePrompt / keywords，以及完整模式的 document；已回答的问题不得再次出现在 questions 中。')
+    lines.push('anchors 只从“用户原文”提取硬性约束，不要把已确认回答重复写进 anchors；用户回答会由界面单独展示。')
     lines.push('')
     lines.push('【输出格式】只输出一个 JSON 对象，不要输出 Markdown 代码块、解释或 JSON 之外的字。字段如下：')
     lines.push('{')
-    lines.push('  "optimized": "最终可直接使用的完整提示词（字符串）",')
-    lines.push('  "anchors": ["从用户原文提取的原意或硬性约束，逐条列出"],')
+    lines.push('  "promptZh": "最终可直接用于生图/视频的中文提示词（纯画面描述，字符串）",')
+    lines.push('  "promptEn": "对应的 English Prompt（纯提示词；没有则为空字符串）",')
+    lines.push('  "negativePrompt": "负面提示词（没有则为空字符串）",')
+    lines.push('  "keywords": ["形象关键词或画风关键词，可为空数组"],')
+    lines.push('  "document": "完整设定表／方案正文；只在完整设定表／方案模式填写，简单生图提示词模式必须是空字符串",')
+    lines.push('  "anchors": ["只从用户原文提取的硬性约束，逐条列出"],')
     lines.push('  "defaults": [{"item": "补全项名称", "value": "AI 默认补全的具体值"}],')
     lines.push('  "questions": [{"question": "仍然无法确定、需要用户确认的问题", "options": ["可直接点选的简短回答", "另一个互斥选项"]}]')
     lines.push('}')
     lines.push('questions 没有问题时为空数组 []。每个问题必须是一个对象：question 是问题文本，options 是 2 到 4 个简短选项；确实无法给出选项的开放问题，options 用空数组。')
-    lines.push('长草稿模式下 defaults 应为空数组，不得凭空添加设定。短句扩写模式下必须把补全的关键设定逐项放入 defaults。')
-    lines.push('控制篇幅：optimized 只保留可直接使用的最终提示词，不要重复整篇 Skill 原文，不要输出冗长解释或多余空白，但仍需完整覆盖 Skill 要求的要点。')
+    lines.push('字段分层必须严格：promptZh / promptEn / negativePrompt 只放可直接用于生图或视频的纯提示词；document 放完整技能方案（角色设定表、分镜时间轴等）正文。不要把中文、英文、负面提示词互相混写，不要把 document 内容复制进 promptZh，也不要把 promptZh 写成整篇设定表。')
+    lines.push('控制篇幅：promptZh / promptEn 只保留可直接使用的最终提示词，不重复整篇 Skill 原文，不输出冗长解释或多余空白；但仍需覆盖用户要求及 Skill 的必要要点。')
   } else {
-    lines.push('You are the prompt rewriter of the Voyageur Prompt Workshop. Only rewrite the user draft into a usable prompt. Do not create images or videos, do not invent sources and do not copy example cards.')
+    lines.push('You are the prompt organiser of the Voyageur Prompt Workshop. Only rewrite the user draft and confirmed answers into clear, ready-to-use prompts or a full skill deliverable. Do not create images or videos, do not invent sources and do not copy example cards.')
     lines.push('')
     if (skillEntry && skill !== 'generic') {
-      lines.push('The following Voyageur Skill rules are authoritative. Follow them exactly; do not invent conflicting rules:')
+      lines.push('The following Voyageur Skill is provided as rules and domain knowledge:')
       lines.push(skillEntry.content)
+      if (simple) {
+        lines.push('Mode: simple image prompt. Use this Skill only to understand terminology, visual ingredients and style; do NOT reproduce its full character-sheet/turnaround/derived-board/acceptance structure in promptZh or promptEn.')
+      } else {
+        lines.push('Mode: full character sheet / full plan. The `document` field must fully follow this Skill structure, fields, timeline/storyboard, derived boards and acceptance rules. The prompt fields must contain only the final reusable prompt, never the document text, the Skill text or acceptance checklists.')
+      }
     } else {
       lines.push('Mode: generic cleanup, no Voyageur Skill selected. Only organise structure without adding unspecified creative rules.')
     }
@@ -309,19 +370,29 @@ export function buildOptimizerSystem({ skillEntry, skill, referenceCards, langua
     }
     lines.push('')
     lines.push('Rewrite rules:')
-    if (mode === 'expand') {
-      lines.push(`The user input is short (at most ${threshold} characters). Use the selected Skill to expand it into a skeleton prompt. Anything not specified by the user (style, palette, camera, environment and similar) is an AI default completion and must be listed in defaults; never present a guess as the user's own fact.`)
+    if (simple) {
+      lines.push('Output mode: simple image prompt. Use only the visual information explicitly written in the user draft and confirmed answers. Do not invent a character profile, name, age, costume, palette, background, art style, camera, aspect ratio, lighting or negative prompt; leave unspecified things unspecified.')
+      lines.push('Write a concise, fluent, ready-to-use prompt. Do NOT run the full character-sheet workflow and do NOT output sections such as 【任务】, 【身份卡】, 【主立绘】, 【派生板块】, 【验收顺序】 or 【检查清单】. Do not write turnaround, expression, pose or storyboard requirements.')
+      lines.push('promptZh, promptEn and negativePrompt must contain only visual prompt text. They must never contain meta instructions such as "【任务】", "【验收顺序】", "可替换", "默认补全", "Skill", "以下是提示词" or "可直接使用". Never mix Chinese, English and negative prompts into one paragraph.')
+      lines.push('If missing information would materially change the result (art style, aspect ratio, framing), ask at most 3 focused questions with short clickable options. Do not decide for the user. defaults MUST be [] and document MUST be an empty string.')
+      if (mode === 'organize') lines.push('For a long draft, only tighten and organise without changing intent or adding any setting; keep every hard constraint the user wrote.')
     } else {
-      lines.push('The input is long or already constrained. Only organise structure and add output format/acceptance criteria. Do not change the user intent or invent new character, scene or requirement details. List uncertain information as questions or explicit pending items.')
+      lines.push('Output mode: full character sheet / full skill plan. Generate the complete document according to the selected Skill: it may contain task instructions, profile, derived boards, delivery and acceptance requirements. document is a brief for a downstream AI or human, not a single image prompt.')
+      lines.push('promptZh, promptEn, negativePrompt and keywords are separate final prompt blocks and must contain only prompt text. Never put task instructions, acceptance order, document text, Skill text, "replaceable" labels or "AI default" annotations into these fields.')
+      if (mode === 'expand') {
+        lines.push(`The user input is short (at most ${threshold} characters). Use the selected Skill to produce the full skeleton deliverable and list every AI-invented concrete value in defaults so the user can replace it.`)
+      } else {
+        lines.push('The draft is long or already constrained. Follow the Skill structure for document without changing intent or adding new character/scene/requirement details. defaults contains only required placeholders the user did not specify; otherwise [].')
+      }
     }
     lines.push('Preserve the subject, action, count, duration, aspect ratio and every hard constraint in the original. For video, total and segment durations must strictly satisfy the request and the Skill rules.')
     lines.push('Only ask a question when the answer materially changes the result and cannot be inferred from the user input. Ask at most 4 of the most important uncertainties. Prefer 2 to 4 short, mutually exclusive options that the user can click; use an empty array only for genuinely open questions. Do not turn every stylistic preference into a question and do not use questions instead of reasonable defaults.')
-    lines.push('User-confirmed answers are binding constraints supplied by the user: incorporate them into optimized and defaults, and never ask the same question again.')
+    lines.push('User-confirmed answers are binding constraints supplied by the user: incorporate them into promptZh, promptEn, negativePrompt, keywords and (in full mode) document; never ask the same question again. anchors must come only from the original user draft; do not copy confirmed answers into anchors.')
     lines.push('')
-    lines.push('Return exactly one JSON object and nothing else (no code fences): {"optimized": string, "anchors": string[], "defaults": [{"item": string, "value": string}], "questions": [{"question": string, "options": string[]}]}.')
+    lines.push('Return exactly one JSON object and nothing else (no code fences): {"promptZh": string, "promptEn": string, "negativePrompt": string, "keywords": string[], "document": string, "anchors": string[], "defaults": [{"item": string, "value": string}], "questions": [{"question": string, "options": string[]}]}.')
     lines.push('questions is [] when there is nothing to ask. Each question is an object with the question text and 2 to 4 short clickable options; use [] for options only when the answer truly must be free-form.')
-    lines.push('In long-draft mode defaults must be empty. In short-expansion mode list every major default completion item in defaults.')
-    lines.push('Keep the JSON compact: optimized must contain only the final usable prompt, without repeating the whole Skill text, long explanations or unnecessary whitespace, while still covering the required points.')
+    lines.push('Field separation is strict: promptZh / promptEn / negativePrompt contain only ready-to-use visual prompt text; document contains the full skill deliverable (character sheet, storyboard/timeline, etc.). Never mix Chinese, English and negative prompts together and never paste document or Skill text into promptZh.')
+    lines.push('Keep the JSON compact: promptZh / promptEn must contain only the final usable prompt, without repeating the whole Skill text, long explanations or unnecessary whitespace, while still covering the user request and the necessary Skill points.')
   }
   return lines.join('\n')
 }
@@ -442,47 +513,159 @@ function normalizeAnswers(input) {
   return [...byQuestion.entries()].map(([question, answer]) => ({ question, answer }))
 }
 
-export function parseOptimizerOutput(raw, original) {
+function normalizeKeywords(value) {
+  const out = []
+  const push = (item) => {
+    const text = typeof item === 'string' ? item.trim() : item && typeof item === 'object'
+      ? String(item.label !== undefined ? item.label : item.value !== undefined ? item.value : item.text || '').trim()
+      : ''
+    if (text && !out.includes(text)) out.push(text)
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) { push(item); if (out.length >= 30) break }
+  } else if (typeof value === 'string') {
+    for (const item of value.split(/[,\n，、;；]+/)) { push(item); if (out.length >= 30) break }
+  }
+  return out
+}
+
+function extractNamedSection(text, labelPattern) {
+  const match = new RegExp(`【(?:${labelPattern})[^】]*】[：:]?`).exec(text)
+  if (!match) return ''
+  const rest = text.slice(match.index + match[0].length)
+  const next = rest.search(/\n\s*【[^】]+】/)
+  return (next >= 0 ? rest.slice(0, next) : rest).trim()
+}
+
+const DOC_META_SECTION = /^(?:任务|角色设定表|角色卡|人物设定|身份卡|身份栏|主立绘|脸部设计强辨识点|脸部辨识点|脸部设计|派生板块|服装拆解|核心武器|配色卡|光影设计|氛围参考|交付与验收|验收顺序|检查清单|三视图|表情|动作)/
+const FULL_SHEET_HEADING = /【(?:任务|角色设定表|角色卡|人物设定|身份卡|身份栏|主立绘|脸部设计强辨识点|脸部辨识点|脸部设计|派生板块|服装拆解|核心武器|配色卡|光影设计|氛围参考|交付与验收|验收顺序|检查清单|总提示词段落|形象关键词条目)】/
+
+function stripDocumentSections(text) {
+  const lines = text.split('\n')
+  const kept = []
+  let skipping = false
+  for (const line of lines) {
+    const heading = /^\s*【([^】]+)】/.exec(line)
+    if (heading) skipping = DOC_META_SECTION.test(heading[1])
+    if (!skipping) kept.push(line)
+  }
+  return kept.join('\n').trim()
+}
+
+function cleanPromptField(value, outputMode) {
+  let text = String(value || '').trim()
+  if (!text) return ''
+  // Some models still return a whole sheet in promptZh. If it contains a
+  // labelled master-prompt section, extract only that section so the UI never
+  // presents task instructions, acceptance checklists or document headings as
+  // a ready-to-use prompt.
+  if (FULL_SHEET_HEADING.test(text)) {
+    const master = extractNamedSection(text, '总提示词段落')
+    if (master) return master
+    const stripped = stripDocumentSections(text)
+    if (stripped) return stripped
+    if (outputMode === 'simple') return text
+  }
+  return text
+}
+
+export function parseOptimizerOutput(raw, original, outputMode = 'sheet') {
   let text = String(raw || '').trim()
   text = text.replace(/^```(?:json)?\s*/i, '').replace(/```\s*$/, '').trim()
   let parsed = null
+  let partial = false
   const first = text.indexOf('{')
   const last = text.lastIndexOf('}')
   if (first >= 0 && last > first) {
     try { parsed = JSON.parse(text.slice(first, last + 1)) } catch { parsed = null }
   }
-  if (!parsed || typeof parsed.optimized !== 'string' || !parsed.optimized.trim()) {
+  const hasStructuredFields = (value) => value && typeof value === 'object' && (
+    typeof value.promptZh === 'string' || typeof value.promptEn === 'string'
+    || typeof value.negativePrompt === 'string' || typeof value.document === 'string'
+    || Array.isArray(value.keywords) || typeof value.optimized === 'string'
+  )
+  if (!hasStructuredFields(parsed)) {
     // A response cut off by maxTokens may still contain a complete optimized
     // string and complete arrays. Recover only complete fields from it.
-    const recovered = first >= 0 ? extractJsonStringField(text.slice(first), 'optimized') : null
-    if (recovered && recovered.trim()) {
+    const slice = first >= 0 ? text.slice(first) : ''
+    const promptZh = extractJsonStringField(slice, 'promptZh')
+    const promptEn = extractJsonStringField(slice, 'promptEn')
+    const negativePrompt = extractJsonStringField(slice, 'negativePrompt')
+    const document = extractJsonStringField(slice, 'document')
+    const optimized = extractJsonStringField(slice, 'optimized')
+    if ([promptZh, promptEn, negativePrompt, document, optimized].some((value) => typeof value === 'string' && value.trim())) {
       parsed = {
-        optimized: recovered,
+        promptZh, promptEn, negativePrompt, document, optimized,
+        keywords: extractJsonArrayField(slice, 'keywords') || undefined,
         anchors: extractJsonArrayField(text.slice(first), 'anchors') || [],
         defaults: extractJsonArrayField(text.slice(first), 'defaults') || [],
         questions: extractJsonArrayField(text.slice(first), 'questions') || [],
       }
+      partial = true
     }
   }
-  if (!parsed || typeof parsed.optimized !== 'string' || !parsed.optimized.trim()) {
+  if (!hasStructuredFields(parsed)) {
     return {
       optimized: String(raw || '').trim(),
+      promptZh: String(raw || '').trim(),
+      promptEn: '',
+      negativePrompt: '',
+      keywords: [],
+      document: '',
       anchors: original ? [original.trim()].filter(Boolean) : [],
       defaults: [],
       questions: [],
       parseFallback: true,
+      partial: false,
+      promptMetaLeak: false,
     }
   }
   const anchors = Array.isArray(parsed.anchors) ? parsed.anchors.filter((x) => typeof x === 'string' && x.trim()).map((x) => x.trim()) : []
   const questions = normalizeQuestions(parsed.questions)
-  const defaults = Array.isArray(parsed.defaults) ? parsed.defaults.flatMap((item) => {
+  const defaults = outputMode === 'simple' ? [] : Array.isArray(parsed.defaults) ? parsed.defaults.flatMap((item) => {
     if (typeof item === 'string' && item.trim()) return [{ item: '', value: item.trim() }]
     if (item && typeof item === 'object' && typeof item.value === 'string' && item.value.trim()) {
       return [{ item: typeof item.item === 'string' ? item.item.trim() : '', value: item.value.trim() }]
     }
     return []
   }) : []
-  return { optimized: parsed.optimized.trim(), anchors, defaults, questions, parseFallback: false }
+  let promptZh = cleanPromptField(parsed.promptZh, outputMode)
+  let promptEn = cleanPromptField(parsed.promptEn, outputMode)
+  const legacy = !parsed.promptZh && !parsed.promptEn && typeof parsed.optimized === 'string' ? parsed.optimized : ''
+  if (!promptZh && legacy) promptZh = cleanPromptField(legacy, outputMode)
+  let negativePrompt = typeof parsed.negativePrompt === 'string' ? parsed.negativePrompt.trim() : ''
+  let keywords = normalizeKeywords(parsed.keywords)
+  let document = typeof parsed.document === 'string' ? parsed.document.trim() : ''
+  if (outputMode === 'simple') {
+    // Simple mode must never hand a full task document to the user as if it
+    // were a prompt. The prompts above remain separate and clean.
+    document = ''
+  }
+  if (!promptZh && !promptEn && !document && !negativePrompt && keywords.length === 0) {
+    return {
+      optimized: String(raw || '').trim(),
+      promptZh: String(raw || '').trim(),
+      promptEn: '',
+      negativePrompt: '',
+      keywords: [],
+      document: '',
+      anchors: original ? [original.trim()].filter(Boolean) : anchors,
+      defaults,
+      questions,
+      parseFallback: true,
+      partial,
+      promptMetaLeak: false,
+    }
+  }
+  const promptMetaLeak = FULL_SHEET_HEADING.test(promptZh) || FULL_SHEET_HEADING.test(promptEn)
+  return {
+    optimized: promptZh || promptEn || document || negativePrompt || keywords.join(' / '),
+    promptZh, promptEn, negativePrompt, keywords, document,
+    anchors, defaults, questions,
+    parseFallback: false,
+    partial,
+    promptMetaLeak,
+  }
 }
 
 export function resolveStorageDir(config = {}) {
@@ -509,9 +692,81 @@ function sanitizeStats(input) {
   return clean
 }
 
+function backgroundItems(background) {
+  const builtins = BUILTIN_BACKGROUNDS.map((item) => ({
+    id: item.id, name: item.name, builtin: true, tone: item.tone,
+    url: `${API_PREFIX}/backgrounds/file?id=${encodeURIComponent(item.id)}`,
+  }))
+  const custom = background.custom.map((item) => ({
+    id: item.id, name: item.name, builtin: false, tone: 'custom',
+    size: item.size, createdAt: item.createdAt,
+    url: `${API_PREFIX}/backgrounds/file?id=${encodeURIComponent(item.id)}`,
+  }))
+  return [...builtins, ...custom]
+}
+
+function backgroundPayload(background) {
+  return { ok: true, current: background.current, items: backgroundItems(background) }
+}
+
+function sanitizeBackgroundState(input) {
+  const custom = []
+  if (input && Array.isArray(input.custom)) {
+    for (const item of input.custom) {
+      if (!item || typeof item.id !== 'string' || !/^bg-[0-9a-f-]{36}$/i.test(item.id)) continue
+      if (typeof item.file !== 'string' || !/^bg-[0-9a-f-]{36}\.(jpg|png|webp|gif)$/i.test(item.file)) continue
+      if (custom.some((existing) => existing.id === item.id)) continue
+      const mime = typeof item.mime === 'string' && BACKGROUND_MIME[item.mime] ? item.mime : 'image/jpeg'
+      custom.push({
+        id: item.id,
+        name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 80) : '我的背景',
+        file: item.file,
+        mime,
+        size: Number.isFinite(Number(item.size)) && Number(item.size) >= 0 ? Number(item.size) : 0,
+        createdAt: typeof item.createdAt === 'string' ? item.createdAt : '',
+      })
+      if (custom.length >= MAX_CUSTOM_BACKGROUNDS) break
+    }
+  }
+  const valid = new Set([...BUILTIN_BACKGROUNDS.map((item) => item.id), ...custom.map((item) => item.id)])
+  const current = typeof input?.current === 'string' && valid.has(input.current) ? input.current : 'snow'
+  return { current, custom }
+}
+
+function cleanBackgroundName(value) {
+  const raw = typeof value === 'string'
+    ? value.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, 80)
+    : ''
+  const text = raw.replace(/\.(jpe?g|png|webp|gif)$/i, '').trim().slice(0, 80)
+  return text || '我的背景'
+}
+
+function detectImageMime(bytes) {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'image/jpeg'
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47
+    && bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a) return 'image/png'
+  if (bytes.length >= 6 && (bytes.subarray(0, 6).toString('ascii') === 'GIF87a' || bytes.subarray(0, 6).toString('ascii') === 'GIF89a')) return 'image/gif'
+  if (bytes.length >= 12 && bytes.subarray(0, 4).toString('ascii') === 'RIFF' && bytes.subarray(8, 12).toString('ascii') === 'WEBP') return 'image/webp'
+  return ''
+}
+
+function decodeBackgroundDataUrl(value) {
+  if (typeof value !== 'string') throw Object.assign(new Error('请选择要导入的图片'), { status: 400 })
+  const match = /^data:(image\/(?:jpeg|png|webp|gif));base64,([A-Za-z0-9+/]+={0,2})$/.exec(value.trim())
+  if (!match) throw Object.assign(new Error('仅支持 JPG、PNG、WebP 或 GIF 图片'), { status: 400 })
+  const bytes = Buffer.from(match[2], 'base64')
+  if (bytes.length === 0) throw Object.assign(new Error('图片内容为空'), { status: 400 })
+  if (bytes.length > MAX_BACKGROUND_BYTES) throw Object.assign(new Error('背景图片不能超过 5MB'), { status: 400 })
+  const mime = detectImageMime(bytes)
+  if (!mime || !BACKGROUND_MIME[mime]) throw Object.assign(new Error('文件内容不是有效的 JPG、PNG、WebP 或 GIF 图片'), { status: 400 })
+  if (match[1] !== mime) throw Object.assign(new Error('图片格式与文件内容不一致'), { status: 400 })
+  return { bytes, mime, ext: BACKGROUND_MIME[mime] }
+}
+
 export class WorkshopStore {
-  constructor(dir, warn = () => {}) {
+  constructor(dir, warn = () => {}, builtinDir = null) {
     this.dir = dir
+    this.builtinDir = builtinDir
     this.file = path.join(dir, 'state.json')
     this.warn = warn
     this.state = null
@@ -520,7 +775,7 @@ export class WorkshopStore {
 
   async load() {
     if (this.state) return this.state
-    const empty = { version: 1, userTemplates: [], stats: EMPTY_STATS() }
+    const empty = { version: 1, userTemplates: [], stats: EMPTY_STATS(), background: sanitizeBackgroundState(null) }
     if (!existsSync(this.file)) { this.state = empty; return this.state }
     try {
       const parsed = JSON.parse(readFileSync(this.file, 'utf8'))
@@ -528,6 +783,7 @@ export class WorkshopStore {
         version: 1,
         userTemplates: Array.isArray(parsed?.userTemplates) ? parsed.userTemplates.filter((t) => t && typeof t.id === 'string' && typeof t.name === 'string' && typeof t.content === 'string') : [],
         stats: sanitizeStats(parsed?.stats),
+        background: sanitizeBackgroundState(parsed?.background),
       }
       return this.state
     } catch (error) {
@@ -633,6 +889,85 @@ export class WorkshopStore {
     const state = await this.load()
     return formatStats(state.stats)
   }
+
+  async getBackgroundState() {
+    const state = await this.load()
+    return backgroundPayload(state.background)
+  }
+
+  async selectBackground(id) {
+    const clean = typeof id === 'string' ? id.trim() : ''
+    return this.mutate((state) => {
+      const valid = BUILTIN_BACKGROUNDS.some((item) => item.id === clean) || state.background.custom.some((item) => item.id === clean)
+      if (!valid) throw Object.assign(new Error('找不到该背景'), { status: 404 })
+      state.background.current = clean
+      return backgroundPayload(state.background)
+    })
+  }
+
+  async saveBackground(input) {
+    const name = cleanBackgroundName(input?.name)
+    const decoded = decodeBackgroundDataUrl(input?.dataUrl)
+    const id = `bg-${randomUUID()}`
+    const fileName = `${id}.${decoded.ext}`
+    const filePath = path.join(this.dir, 'backgrounds', fileName)
+    let written = false
+    try {
+      return await this.mutate((state) => {
+        if (state.background.custom.length >= MAX_CUSTOM_BACKGROUNDS) {
+          throw Object.assign(new Error(`最多保存 ${MAX_CUSTOM_BACKGROUNDS} 张自定义背景，请先删除不用的背景`), { status: 400 })
+        }
+        mkdirSync(path.dirname(filePath), { recursive: true })
+        writeFileSync(filePath, decoded.bytes)
+        written = true
+        state.background.custom.unshift({
+          id, name, file: fileName, mime: decoded.mime, size: decoded.bytes.length, createdAt: timestamp(),
+        })
+        state.background.current = id
+        return backgroundPayload(state.background)
+      })
+    } catch (error) {
+      if (written) { try { unlinkSync(filePath) } catch { /* best effort */ } }
+      throw error
+    }
+  }
+
+  async deleteBackground(id) {
+    const clean = typeof id === 'string' ? id.trim() : ''
+    if (BUILTIN_BACKGROUNDS.some((item) => item.id === clean)) {
+      throw Object.assign(new Error('内置背景不能删除'), { status: 400 })
+    }
+    let removed = null
+    const payload = await this.mutate((state) => {
+      const index = state.background.custom.findIndex((item) => item.id === clean)
+      if (index < 0) throw Object.assign(new Error('找不到该背景'), { status: 404 })
+      removed = state.background.custom[index]
+      state.background.custom.splice(index, 1)
+      if (state.background.current === clean) state.background.current = 'snow'
+      return backgroundPayload(state.background)
+    })
+    if (removed) {
+      try { unlinkSync(path.join(this.dir, 'backgrounds', path.basename(removed.file))) } catch { /* best effort */ }
+    }
+    return payload
+  }
+
+  async getBackgroundFile(id) {
+    const clean = typeof id === 'string' ? id.trim() : ''
+    const builtin = BUILTIN_BACKGROUNDS.find((item) => item.id === clean)
+    if (builtin) {
+      if (!this.builtinDir) throw Object.assign(new Error('找不到该背景'), { status: 404 })
+      const file = path.join(this.builtinDir, builtin.file)
+      if (!existsSync(file)) throw Object.assign(new Error('找不到该背景'), { status: 404 })
+      return { bytes: readFileSync(file), mime: builtin.mime }
+    }
+    const state = await this.load()
+    const custom = state.background.custom.find((item) => item.id === clean)
+    if (!custom) throw Object.assign(new Error('找不到该背景'), { status: 404 })
+    const file = path.join(this.dir, 'backgrounds', path.basename(custom.file))
+    if (!existsSync(file)) throw Object.assign(new Error('背景文件已丢失，请重新导入'), { status: 404 })
+    return { bytes: readFileSync(file), mime: custom.mime }
+  }
 }
 
 export function formatStats(stats) {
@@ -727,7 +1062,7 @@ export function createWorkshop(options) {
   const warn = (message) => { try { log.warn(`[voyageur-skills] ${message}`) } catch { /* ignore */ } }
   const cards = parsePromptCards(path.join(contentDir, 'prompts'), language, warn)
   const skillEntries = buildSkillLibrary(upstreamSkills, language)
-  const store = new WorkshopStore(resolveStorageDir(config), warn)
+  const store = new WorkshopStore(resolveStorageDir(config), warn, path.join(pluginDir, 'assets', 'backgrounds'))
   const optimizer = {
     provider: '',
     model: '',
@@ -759,6 +1094,7 @@ export function createWorkshop(options) {
     const original = typeof body.text === 'string' ? body.text.trim() : ''
     if (!original) throw Object.assign(new Error('请先输入提示词'), { status: 400 })
     if (original.length > 12000) throw Object.assign(new Error('输入内容过长（最多 12000 字符）'), { status: 400 })
+    const requestedOutputMode = normalizeOutputMode(body.outputMode)
     const answers = normalizeAnswers(body.answers)
     const match = matchSkill(original, body.skill)
     if (match.needsClarification) {
@@ -768,15 +1104,19 @@ export function createWorkshop(options) {
     const skill = match.skill
     const skillEntry = upstreamSkills.find((item) => item.name === skill) || null
     if (skill !== 'generic' && !skillEntry) throw Object.assign(new Error(`找不到技能 ${skill}`), { status: 400 })
+    const outputMode = resolveOutputMode(requestedOutputMode, skill, original)
     const mode = original.length <= threshold ? 'expand' : 'organize'
     const referenceCards = pickReferenceCards(cards, skill, original, language)
-    const system = buildOptimizerSystem({ skillEntry, skill, referenceCards, language, mode, threshold })
+    const system = buildOptimizerSystem({ skillEntry, skill, referenceCards, language, mode, threshold, outputMode })
     const templateLabel = typeof body.templateName === 'string' && body.templateName.trim() ? body.templateName.trim() : ''
     const templateContent = typeof body.templateContent === 'string' ? body.templateContent : ''
     const answerBlock = answers.length > 0
-      ? `${language === 'en' ? 'User-confirmed answers (binding, already decided, must be reflected in optimized and not asked again)' : '用户已确认的回答（硬性约束，已确定，必须写入 optimized，不得再次询问）'}：\n${answers.map((item) => `Q：${item.question}\nA：${item.answer}`).join('\n')}`
+      ? `${language === 'en' ? 'User-confirmed answers (binding, already decided, must be reflected in the corresponding output fields and not asked again)' : '用户已确认的回答（硬性约束，已确定，必须写入对应输出字段，完整模式下也写入 document，不得再次询问）'}：\n${answers.map((item) => `Q：${item.question}\nA：${item.answer}`).join('\n')}`
       : ''
     const userText = [
+      outputMode === 'simple'
+        ? (language === 'en' ? 'Output mode: SIMPLE image prompt. Only use what the user wrote; do not produce a full character sheet or task document.' : '输出模式：简单生图提示词。只使用用户写明的信息，不要输出完整角色设定表或任务书。')
+        : (language === 'en' ? 'Output mode: FULL character sheet / skill plan. Put the complete skill deliverable in document; keep promptZh / promptEn as separate pure prompt blocks.' : '输出模式：完整设定表／方案。完整方案正文放入 document；promptZh / promptEn 只放独立的纯提示词块。'),
       templateLabel ? `${language === 'en' ? 'Template name' : '模板名称'}：${templateLabel}` : '',
       language === 'en'
         ? `User draft (verbatim, hard constraints must be kept):\n${original}`
@@ -797,7 +1137,7 @@ export function createWorkshop(options) {
       throw Object.assign(new Error(`优化失败：${message}`), { status: 502 })
     }
     const durationMs = Date.now() - started
-    const parsed = parseOptimizerOutput(modelResult.text, original)
+    const parsed = parseOptimizerOutput(modelResult.text, original, outputMode)
     const answeredQuestions = new Set(answers.map((item) => item.question))
     const questions = parsed.questions.filter((item) => !answeredQuestions.has(item.question))
     const usage = modelResult.usage || {}
@@ -811,14 +1151,23 @@ export function createWorkshop(options) {
       needsClarification: false,
       original,
       optimized: parsed.optimized,
+      promptZh: parsed.promptZh,
+      promptEn: parsed.promptEn,
+      negativePrompt: parsed.negativePrompt,
+      keywords: parsed.keywords,
+      document: parsed.document,
       anchors: parsed.anchors,
       defaults: parsed.defaults,
       questions,
       answers,
       parseFallback: parsed.parseFallback,
+      partial: parsed.partial,
+      promptMetaLeak: parsed.promptMetaLeak,
       truncated: modelResult.finish === 'max-tokens',
       skill: { name: skill, title: info[language] || info.zh, titleZh: info.zh, titleEn: info.en },
       mode,
+      outputMode,
+      requestedOutputMode,
       provider: selection.provider,
       model: selection.model,
       usage: { inputTokens, outputTokens, totalTokens: Number(usage.totalTokens) || inputTokens + outputTokens },
@@ -841,6 +1190,11 @@ export function createWorkshop(options) {
   return {
     cards, skillEntries, store, optimize, libraryPayload,
     getStats: () => store.getStats(),
+    getBackgroundState: () => store.getBackgroundState(),
+    selectBackground: (body) => store.selectBackground(typeof body.id === 'string' ? body.id : ''),
+    uploadBackground: (body) => store.saveBackground(body),
+    deleteBackground: (body) => store.deleteBackground(typeof body.id === 'string' ? body.id : ''),
+    getBackgroundFile: (id) => store.getBackgroundFile(id),
     saveTemplate: (body) => store.saveTemplate(body),
     deleteTemplate: (body) => store.deleteTemplate(typeof body.id === 'string' ? body.id : ''),
     duplicateTemplate: (body) => store.duplicateTemplate(typeof body.id === 'string' ? body.id : ''),
@@ -865,6 +1219,16 @@ function sendJson(res, status, payload) {
   res.end(body)
 }
 
+function sendBinary(res, status, payload) {
+  res.writeHead(status, {
+    'Content-Type': payload.mime,
+    'Content-Length': payload.bytes.length,
+    'Cache-Control': 'private, max-age=3600',
+    'X-Content-Type-Options': 'nosniff',
+  })
+  res.end(payload.bytes)
+}
+
 async function readJson(req, maxBytes = 1_000_000) {
   const chunks = []
   let size = 0
@@ -885,6 +1249,13 @@ export function createWorkshopHandler(workshop, log = console) {
       const method = (req.method || 'GET').toUpperCase()
       if (method === 'GET' && sub === '/templates') return sendJson(res, 200, await workshop.libraryPayload())
       if (method === 'GET' && sub === '/stats') return sendJson(res, 200, { ok: true, stats: await workshop.getStats() })
+      if (method === 'GET' && sub === '/backgrounds') return sendJson(res, 200, await workshop.getBackgroundState())
+      if (method === 'GET' && sub === '/backgrounds/file') {
+        return sendBinary(res, 200, await workshop.getBackgroundFile(url.searchParams.get('id') || ''))
+      }
+      if (method === 'POST' && sub === '/backgrounds/select') return sendJson(res, 200, await workshop.selectBackground(await readJson(req)))
+      if (method === 'POST' && sub === '/backgrounds/upload') return sendJson(res, 200, await workshop.uploadBackground(await readJson(req, 9_000_000)))
+      if (method === 'POST' && sub === '/backgrounds/delete') return sendJson(res, 200, await workshop.deleteBackground(await readJson(req)))
       if (method === 'POST' && sub === '/optimize') return sendJson(res, 200, await workshop.optimize(await readJson(req)))
       if (method === 'POST' && sub === '/template-use') return sendJson(res, 200, { ok: true, stats: await workshop.recordTemplateUse() })
       if (method === 'POST' && sub === '/user-templates/save') return sendJson(res, 200, { ok: true, item: await workshop.saveTemplate(await readJson(req)) })

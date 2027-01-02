@@ -31,7 +31,7 @@ assert.equal(manifest.engines.dsh, '^0.4.0-rc.2')
 for (const p of ['index.js', 'workshop.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'locale/zh.json', 'locale/en.json', 'snapshot.json', 'README.md', 'scripts/workshop-test.mjs']) {
   assert.ok(existsSync(path.join(PLUGIN_DIR, p)), `missing ${p}`)
 }
-assert.equal(manifest.version, '0.2.1')
+assert.equal(manifest.version, '0.2.2')
 assert.equal(manifest.exports['./client'], './client.js')
 assert.deepEqual(manifest.dsh.client, {
   platform: 'web',
